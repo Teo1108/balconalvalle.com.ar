@@ -1,0 +1,16 @@
+name: Sincronizar reservas
+
+on:
+  schedule:
+    - cron: '0 9 * * 1' # lunes 06:00 hora de Argentina
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Llamar a /api/sync-reservas
+        run: |
+          curl -fsS -X POST \
+            -H "x-sync-secret: ${{ secrets.SYNC_SECRET }}" \
+            https://balconalvalle.com.ar/api/sync-reservas

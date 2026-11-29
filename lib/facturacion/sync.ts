@@ -1,0 +1,146 @@
+// Sincronización semanal: calendarios de las cabañas → tabla "Reservas calendario".
+import type { CabinId } from '@/lib/disponibilidad';
+import { todayAR } from '@/lib/disponibilidad';
+import { actualizar, crear, listar, TABLAS } from './airtable';
+import { leerEventosCabanas, type EventoCabana, type Origen } from './eventos';
+import { noches, precioEstadia, tarifaDesdeAirtable, type Tarifa } from './tarifas';
+
+export type EstadoReserva = 'Futura' | 'Realizada' | 'Cancelada';
+
+export type FilaReserva = {
+  id?: string;
+  uid: string;
+  cabana: CabinId;
+  origen: Origen;
+  huesped: string;
+  checkIn: string;
+  checkOut: string;
+  noches: number;
+  precio: number;
+  estado: EstadoReserva;
+};
+
+function desdeEvento(e: EventoCabana, tarifas: Tarifa[]): FilaReserva {
+  const { noches, total } = precioEstadia(e.start, e.end, tarifas);
+  return {
+    uid: e.uid,
+    cabana: e.cabana,
+    origen: e.origen,
+    huesped: e.origen === 'Google' ? e.summary : '',
+    checkIn: e.start,
+    checkOut: e.end,
+    noches,
+    precio: total,
+    estado: 'Futura',
+  };
+}
+
+// Booking marca igual una reserva que el calendario cerrado a futuro. Un
+// bloqueo de más de 30 noches se toma como cierre, no como reserva.
+const MAX_NOCHES_BOOKING = 30;
+const esBloqueoLargo = (e: EventoCabana) =>
+  e.origen === 'Booking' && noches(e.start, e.end) > MAX_NOCHES_BOOKING;
+
+const CAMPOS_COMPARADOS =['cabana', 'huesped', 'checkIn', 'checkOut', 'noches', 'precio'] as const;
+
+export function planificarSync(
+  existentes: FilaReserva[],
+  eventos: EventoCabana[],
+  hoy: string,
+  tarifas: Tarifa[],
+  cabanasFallidas: CabinId[],
+): { crear: FilaReserva[]; actualizar: FilaReserva[] } {
+  const vigentes = new Map(
+    eventos
+      .filter((e) => e.end > hoy && !esBloqueoLargo(e))
+      .map((e) => [e.uid, desdeEvento(e, tarifas)] as const),
+  );
+  const porUid = new Map(existentes.map((f) => [f.uid, f] as const));
+
+  const aCrear = Array.from(vigentes.values()).filter((f) => !porUid.has(f.uid));
+  const aActualizar: FilaReserva[] = [];
+
+  for (const fila of existentes) {
+    if (fila.estado !== 'Futura') continue;
+    const nueva = vigentes.get(fila.uid);
+    if (nueva) {
+      if (CAMPOS_COMPARADOS.some((k) => fila[k] !== nueva[k])) aActualizar.push({ ...nueva, id: fila.id });
+    } else if (fila.checkOut <= hoy) {
+      aActualizar.push({ ...fila, estado: 'Realizada' });
+    } else if (!cabanasFallidas.includes(fila.cabana)) {
+      aActualizar.push({ ...fila, estado: 'Cancelada' });
+    }
+  }
+  return { crear: aCrear, actualizar: aActualizar };
+}
+
+// --- Conversión con Airtable ---
+
+type CamposReserva = Record<string, unknown>;
+
+export function filaDesdeAirtable(r: { id: string; fields: CamposReserva }): FilaReserva {
+  const f = r.fields;
+  return {
+    id: r.id,
+    uid: String(f.UID ?? ''),
+    cabana: f['Cabaña'] as CabinId,
+    origen: f.Origen as Origen,
+    huesped: String(f['Huésped'] ?? ''),
+    checkIn: String(f['Check-in'] ?? ''),
+    checkOut: String(f['Check-out'] ?? ''),
+    noches: Number(f.Noches ?? 0),
+    precio: Number(f['Precio aprox (ARS)'] ?? 0),
+    estado: (f.Estado as EstadoReserva) ?? 'Futura',
+  };
+}
+
+function aCampos(f: FilaReserva, ahora: string): CamposReserva {
+  return {
+    UID: f.uid,
+    'Cabaña': f.cabana,
+    Origen: f.origen,
+    'Huésped': f.huesped,
+    'Check-in': f.checkIn,
+    'Check-out': f.checkOut,
+    Noches: f.noches,
+    'Precio aprox (ARS)': f.precio,
+    Estado: f.estado,
+    'Última sincronización': ahora,
+  };
+}
+
+export async function leerTarifas(): Promise<Tarifa[]> {
+  return (await listar<Record<string, unknown>>(TABLAS.tarifas)).map((r) => tarifaDesdeAirtable(r.fields));
+}
+
+export async function leerReservas(): Promise<FilaReserva[]> {
+  return (await listar<CamposReserva>(TABLAS.reservas)).map(filaDesdeAirtable);
+}
+
+export async function ejecutarSync(): Promise<{
+  creadas: number;
+  actualizadas: number;
+  canceladas: number;
+  realizadas: number;
+  cabanasFallidas: CabinId[];
+}> {
+  const [{ eventos, cabanasFallidas }, existentes, tarifas] = await Promise.all([
+    leerEventosCabanas(),
+    leerReservas(),
+    leerTarifas(),
+  ]);
+  const plan = planificarSync(existentes, eventos, todayAR(), tarifas, cabanasFallidas);
+  const ahora = new Date().toISOString();
+
+  await crear(TABLAS.reservas, plan.crear.map((f) => aCampos(f, ahora)));
+  await actualizar(TABLAS.reservas, plan.actualizar.map((f) => ({ id: f.id!, fields: aCampos(f, ahora) })));
+
+  const contar = (estado: EstadoReserva) => plan.actualizar.filter((f) => f.estado === estado).length;
+  return {
+    creadas: plan.crear.length,
+    actualizadas: contar('Futura'),
+    canceladas: contar('Cancelada'),
+    realizadas: contar('Realizada'),
+    cabanasFallidas,
+  };
+}

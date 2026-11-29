@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { planificarSync, type FilaReserva } from './sync';
+import type { EventoCabana } from './eventos';
+import type { Tarifa } from './tarifas';
+
+const T: Tarifa[] = [
+  { temporada: 'Alta', meses: [1, 2, 7, 8], precioNoche: 99900 },
+  { temporada: 'Media', meses: [12, 3, 9], precioNoche: 79900 },
+  { temporada: 'Baja', meses: [4, 5, 6, 10, 11], precioNoche: 69900 },
+];
+const HOY = '2027-03-01';
+
+const evento = (p: Partial<EventoCabana> = {}): EventoCabana => ({
+  uid: 'u1', summary: 'Reserva - Pablo', start: '2027-03-10', end: '2027-03-12', cabana: 'cabana1', origen: 'Google', ...p,
+});
+const fila = (p: Partial<FilaReserva> = {}): FilaReserva => ({
+  id: 'rec1', uid: 'u1', cabana: 'cabana1', origen: 'Google', huesped: 'Reserva - Pablo',
+  checkIn: '2027-03-10', checkOut: '2027-03-12', noches: 2, precio: 159800, estado: 'Futura', ...p,
+});
+
+describe('planificarSync', () => {
+  it('crea una reserva nueva como Futura con precio', () => {
+    const r = planificarSync([], [evento()], HOY, T, []);
+    expect(r.crear).toEqual([
+      { uid: 'u1', cabana: 'cabana1', origen: 'Google', huesped: 'Reserva - Pablo', checkIn: '2027-03-10', checkOut: '2027-03-12', noches: 2, precio: 159800, estado: 'Futura' },
+    ]);
+    expect(r.actualizar).toEqual([]);
+  });
+
+  it('Booking se carga sin nombre de huésped', () => {
+    const r = planificarSync([], [evento({ origen: 'Booking', summary: 'CLOSED - Not available' })], HOY, T, []);
+    expect(r.crear[0].huesped).toBe('');
+  });
+
+  it('ignora bloqueos de Booking de más de 30 noches (calendario cerrado, no reserva)', () => {
+    const r = planificarSync([], [evento({ origen: 'Booking', start: '2027-12-01', end: '2028-05-30' })], HOY, T, []);
+    expect(r.crear).toEqual([]);
+  });
+
+  it('una reserva de Google larga sí se carga', () => {
+    const r = planificarSync([], [evento({ start: '2027-12-01', end: '2028-01-15' })], HOY, T, []);
+    expect(r.crear).toHaveLength(1);
+  });
+
+  it('ignora eventos que ya terminaron', () => {
+    expect(planificarSync([], [evento({ start: '2027-02-20', end: '2027-02-22' })], HOY, T, []).crear).toEqual([]);
+  });
+
+  it('recalcula el precio si cambian las fechas', () => {
+    const r = planificarSync([fila()], [evento({ end: '2027-03-13' })], HOY, T, []);
+    expect(r.actualizar).toEqual([fila({ checkOut: '2027-03-13', noches: 3, precio: 239700 })]);
+  });
+
+  it('no actualiza si nada cambió', () => {
+    expect(planificarSync([fila()], [evento()], HOY, T, [])).toEqual({ crear: [], actualizar: [] });
+  });
+
+  it('marca Realizada una Futura cuyo check-out ya pasó', () => {
+    const r = planificarSync([fila({ checkIn: '2027-02-20', checkOut: '2027-02-22' })], [], HOY, T, []);
+    expect(r.actualizar.map((f) => f.estado)).toEqual(['Realizada']);
+  });
+
+  it('marca Cancelada una Futura que desapareció del calendario', () => {
+    const r = planificarSync([fila()], [], HOY, T, []);
+    expect(r.actualizar.map((f) => f.estado)).toEqual(['Cancelada']);
+  });
+
+  it('no cancela nada de una cabaña cuyo calendario falló', () => {
+    expect(planificarSync([fila()], [], HOY, T, ['cabana1']).actualizar).toEqual([]);
+  });
+
+  it('no toca filas Realizada ni Cancelada', () => {
+    const r = planificarSync([fila({ estado: 'Realizada' }), fila({ id: 'rec2', uid: 'u2', estado: 'Cancelada' })], [], HOY, T, []);
+    expect(r.actualizar).toEqual([]);
+  });
+});
