@@ -1,0 +1,91 @@
+import { describe, expect, it } from 'vitest';
+import { armarReporte, type FilaRecibo } from './reporte';
+import type { FilaReserva } from './sync';
+import type { Tarifa } from './tarifas';
+
+const T: Tarifa[] = [
+  { temporada: 'Alta', meses: [1, 2, 7, 8], precioNoche: 99900 },
+  { temporada: 'Media', meses: [12, 3, 9], precioNoche: 79900 },
+  { temporada: 'Baja', meses: [4, 5, 6, 10, 11], precioNoche: 69900 },
+];
+
+const reserva = (p: Partial<FilaReserva> = {}): FilaReserva => ({
+  uid: 'u1', cabana: 'cabana1', origen: 'Google', huesped: 'Pablo',
+  checkIn: '2027-03-10', checkOut: '2027-03-13', noches: 3, precio: 239700, estado: 'Futura', ...p,
+});
+const recibo = (p: Partial<FilaRecibo> = {}): FilaRecibo => ({
+  numero: 'REC-0001', fecha: '2027-03-05', huesped: 'Pablo', cabana: 'cabana1',
+  checkIn: '2027-03-10', checkOut: '2027-03-13', total: 239700, recibido: 23970, reservaUid: 'u1', ...p,
+});
+const base = { preReservas: [], recibos: [], tarifas: T, desde: '2027-03-01', hasta: '2027-03-31', agrupacion: 'mes' as const };
+
+describe('armarReporte', () => {
+  it('reparte las noches entre realizado y aprox. según hoy', () => {
+    const r = armarReporte({ ...base, reservas: [reserva()], hoy: '2027-03-11' });
+    expect(r.totales).toMatchObject({ realizado: 79900, aprox: 159800 });
+    expect(r.barras).toEqual([{ clave: '2027-03', realizado: 79900, aprox: 159800, cobrado: 0 }]);
+  });
+
+  it('la agrupación semanal empieza el lunes', () => {
+    // 2027-03-10 es miércoles → semana del lunes 2027-03-08
+    const r = armarReporte({ ...base, agrupacion: 'semana', reservas: [reserva()], hoy: '2027-03-01' });
+    expect(r.barras.map((b) => b.clave)).toEqual(['2027-03-08']);
+  });
+
+  it('las reservas canceladas no suman', () => {
+    const r = armarReporte({ ...base, reservas: [reserva({ estado: 'Cancelada' })], hoy: '2027-03-01' });
+    expect(r.totales.aprox).toBe(0);
+  });
+
+  it('una pre-reserva que ya está en el calendario no se cuenta dos veces', () => {
+    const r = armarReporte({
+      ...base,
+      reservas: [reserva({ uid: 'ev9@google.com' })],
+      preReservas: [{ eventId: 'ev9', cabana: 'cabana1', checkIn: '2027-03-10', checkOut: '2027-03-13' }],
+      hoy: '2027-03-01',
+    });
+    expect(r.totales.aprox).toBe(239700);
+  });
+
+  it('una pre-reserva que no está en el calendario suma como aprox.', () => {
+    const r = armarReporte({
+      ...base,
+      reservas: [],
+      preReservas: [{ eventId: 'ev1', cabana: 'cabana2', checkIn: '2027-03-20', checkOut: '2027-03-22' }],
+      hoy: '2027-03-01',
+    });
+    expect(r.totales.aprox).toBe(159800);
+  });
+
+  it('seña y resto de la misma reserva dejan saldo 0', () => {
+    const r = armarReporte({
+      ...base,
+      reservas: [reserva()],
+      recibos: [recibo(), recibo({ numero: 'REC-0002', fecha: '2027-03-10', recibido: 215730 })],
+      hoy: '2027-03-01',
+    });
+    expect(r.totales.cobrado).toBe(239700);
+    expect(r.totales.saldoPendiente).toBe(0);
+  });
+
+  it('el saldo pendiente es total menos lo recibido', () => {
+    const r = armarReporte({ ...base, reservas: [reserva()], recibos: [recibo()], hoy: '2027-03-01' });
+    expect(r.totales.saldoPendiente).toBe(215730);
+  });
+
+  it('filtra por cabaña', () => {
+    const r = armarReporte({
+      ...base,
+      cabana: 'cabana2',
+      reservas: [reserva(), reserva({ uid: 'u2', cabana: 'cabana2', checkIn: '2027-03-20', checkOut: '2027-03-21' })],
+      recibos: [recibo()],
+      hoy: '2027-03-01',
+    });
+    expect(r.totales).toEqual({ realizado: 0, aprox: 79900, cobrado: 0, saldoPendiente: 0 });
+  });
+
+  it('solo cuenta noches dentro del rango', () => {
+    const r = armarReporte({ ...base, desde: '2027-03-12', hasta: '2027-03-31', reservas: [reserva()], hoy: '2027-03-01' });
+    expect(r.totales.aprox).toBe(79900);
+  });
+});

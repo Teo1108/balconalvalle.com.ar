@@ -1,0 +1,114 @@
+// Reporte de facturación por día, semana o mes. Todo se calcula acá, con
+// código: realizado (noches pasadas), aprox. (noches futuras y pre-reservas)
+// y cobrado (recibos).
+import type { CabinId } from '@/lib/disponibilidad';
+import type { FilaReserva } from './sync';
+import { precioNoche, type Tarifa } from './tarifas';
+
+export type Agrupacion = 'dia' | 'semana' | 'mes';
+
+export type FilaRecibo = {
+  id?: string;
+  numero: string;
+  fecha: string;
+  huesped: string;
+  cabana: CabinId;
+  checkIn: string;
+  checkOut: string;
+  total: number;
+  recibido: number;
+  reservaUid: string;
+};
+
+// Pre-reserva de Ellie con la seña sin pagar (Appointments, pending_payment).
+export type PreReserva = { eventId: string; cabana: CabinId; checkIn: string; checkOut: string };
+
+export type Barra = { clave: string; realizado: number; aprox: number; cobrado: number };
+export type Totales = { realizado: number; aprox: number; cobrado: number; saldoPendiente: number };
+
+const DIA_MS = 24 * 60 * 60 * 1000;
+
+function sumarDias(fecha: string, dias: number): string {
+  return new Date(Date.parse(`${fecha}T00:00:00Z`) + dias * DIA_MS).toISOString().slice(0, 10);
+}
+
+function claveDe(fecha: string, agrupacion: Agrupacion): string {
+  if (agrupacion === 'mes') return fecha.slice(0, 7);
+  if (agrupacion === 'dia') return fecha;
+  const diaSemana = new Date(`${fecha}T00:00:00Z`).getUTCDay(); // 0 = domingo
+  return sumarDias(fecha, -((diaSemana + 6) % 7)); // lunes de esa semana
+}
+
+function nochesDe(checkIn: string, checkOut: string): string[] {
+  const lista: string[] = [];
+  for (let d = checkIn; d < checkOut; d = sumarDias(d, 1)) lista.push(d);
+  return lista;
+}
+
+export function armarReporte(p: {
+  reservas: FilaReserva[];
+  preReservas: PreReserva[];
+  recibos: FilaRecibo[];
+  tarifas: Tarifa[];
+  desde: string;
+  hasta: string;
+  agrupacion: Agrupacion;
+  hoy: string;
+  cabana?: CabinId;
+}): { barras: Barra[]; totales: Totales } {
+  const deLaCabana = <T extends { cabana: CabinId }>(x: T) => !p.cabana || x.cabana === p.cabana;
+  const enRango = (fecha: string) => fecha >= p.desde && fecha <= p.hasta;
+  const baldes = new Map<string, Barra>();
+  const balde = (fecha: string) => {
+    const clave = claveDe(fecha, p.agrupacion);
+    if (!baldes.has(clave)) baldes.set(clave, { clave, realizado: 0, aprox: 0, cobrado: 0 });
+    return baldes.get(clave)!;
+  };
+
+  const sumarNoches = (checkIn: string, checkOut: string) => {
+    const precio = precioNoche(checkIn, p.tarifas);
+    for (const noche of nochesDe(checkIn, checkOut)) {
+      if (!enRango(noche)) continue;
+      if (noche < p.hoy) balde(noche).realizado += precio;
+      else balde(noche).aprox += precio;
+    }
+  };
+
+  const reservas = p.reservas.filter((r) => r.estado !== 'Cancelada' && deLaCabana(r));
+  for (const r of reservas) sumarNoches(r.checkIn, r.checkOut);
+
+  // El UID de Google Calendar es "<eventId>@google.com".
+  const uids = new Set(p.reservas.map((r) => r.uid.replace(/@google\.com$/, '')));
+  for (const pre of p.preReservas.filter(deLaCabana)) {
+    if (!uids.has(pre.eventId)) sumarNoches(pre.checkIn, pre.checkOut);
+  }
+
+  const recibos = p.recibos.filter(deLaCabana);
+  for (const rec of recibos) if (enRango(rec.fecha)) balde(rec.fecha).cobrado += rec.recibido;
+
+  const barras = Array.from(baldes.values()).sort((a, b) => a.clave.localeCompare(b.clave));
+  const sumar = (k: 'realizado' | 'aprox' | 'cobrado') => barras.reduce((s, b) => s + b[k], 0);
+
+  return {
+    barras,
+    totales: {
+      realizado: sumar('realizado'),
+      aprox: sumar('aprox'),
+      cobrado: sumar('cobrado'),
+      saldoPendiente: saldoPendiente(recibos),
+    },
+  };
+}
+
+// Por reserva: total del último recibo menos todo lo recibido (mínimo 0).
+export function saldoPendiente(recibos: FilaRecibo[]): number {
+  const porReserva = new Map<string, FilaRecibo[]>();
+  for (const r of recibos) porReserva.set(r.reservaUid, [...(porReserva.get(r.reservaUid) ?? []), r]);
+  let saldo = 0;
+  porReserva.forEach((lista) => {
+    const ultimo = lista.reduce((a, b) => (b.numero > a.numero ? b : a));
+    const recibido = lista.reduce((s, r) => s + r.recibido, 0);
+    saldo += Math.max(0, ultimo.total - recibido);
+  });
+  return saldo;
+}
