@@ -58,3 +58,15 @@ describe('reservasParaRecibo', () => {
     expect(lista.map((r) => r.uid)).toEqual(['realizada-vieja-con-saldo', 'realizada-reciente', 'futura']);
   });
 });
+
+import { preReservasDesdeIcs } from './recibos';
+
+describe('preReservasDesdeIcs', () => {
+  it('convierte los eventos del calendario de pre-reservas de una cabaña', () => {
+    const ics = ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:pre1@google.com', 'SUMMARY:Pre-reserva Ana',
+      'DTSTART;VALUE=DATE:20270310', 'DTEND;VALUE=DATE:20270312', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    expect(preReservasDesdeIcs(ics, 'cabana2')).toEqual([
+      { eventId: 'pre1@google.com', cabana: 'cabana2', checkIn: '2027-03-10', checkOut: '2027-03-12' },
+    ]);
+  });
+});

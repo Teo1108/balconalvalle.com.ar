@@ -1,5 +1,5 @@
-// Recibos internos y pre-reservas de Ellie, leídos de Airtable.
-import type { CabinId } from '@/lib/disponibilidad';
+// Recibos internos (Airtable) y pre-reservas de Ellie.
+import { parseIcsEvents, type CabinId } from '@/lib/disponibilidad';
 import { listar, TABLAS } from './airtable';
 import type { FilaRecibo, PreReserva } from './reporte';
 import type { FilaReserva } from './sync';
@@ -37,7 +37,35 @@ export async function leerRecibos(): Promise<FilaRecibo[]> {
 // Fecha de Argentina (UTC-3) de un dateTime ISO de Airtable.
 const fechaAR = (iso: string) => new Date(Date.parse(iso) - 3 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
+// Fuente actual: los calendarios "pre-reservas cabaña1/2" de Google.
+const FEEDS_PRERESERVA: Array<[CabinId, string | undefined]> = [
+  ['cabana1', process.env.ICAL_PRERESERVA_CABANA1],
+  ['cabana2', process.env.ICAL_PRERESERVA_CABANA2],
+];
+
+export function preReservasDesdeIcs(ics: string, cabana: CabinId): PreReserva[] {
+  return parseIcsEvents(ics).map((e) => ({ eventId: e.uid, cabana, checkIn: e.start, checkOut: e.end }));
+}
+
 export async function leerPreReservas(): Promise<PreReserva[]> {
+  const porCabana = await Promise.all(
+    FEEDS_PRERESERVA.map(async ([cabana, url]) => {
+      if (!url) return [];
+      try {
+        const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
+        if (!res.ok) throw new Error(`iCal ${res.status}`);
+        return preReservasDesdeIcs(await res.text(), cabana);
+      } catch (err) {
+        console.error(`[admin] pre-reservas ${cabana}:`, err);
+        return [];
+      }
+    }),
+  );
+  return porCabana.flat();
+}
+
+// Fuente alternativa (desactivada): Airtable, Appointments en pending_payment.
+export async function leerPreReservasAirtable(): Promise<PreReserva[]> {
   const filas = await listar<Record<string, unknown>>(TABLAS.appointments);
   return filas
     .filter((r) => r.fields['Booking Status'] === 'pending_payment' && r.fields.starttime && r.fields.endtime)

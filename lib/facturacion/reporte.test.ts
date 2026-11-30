@@ -123,3 +123,25 @@ describe('arreglos de la revisión', () => {
     expect(r.totales.saldoPendiente).toBe(0);
   });
 });
+
+describe('pre-reservas desde calendario', () => {
+  it('una pre-reserva superpuesta con una reserva de la misma cabaña no se cuenta dos veces', () => {
+    const r = armarReporte({
+      ...base,
+      reservas: [reserva()],
+      preReservas: [{ eventId: 'otro-uid', cabana: 'cabana1', checkIn: '2027-03-10', checkOut: '2027-03-13' }],
+      hoy: '2027-03-01',
+    });
+    expect(r.totales.aprox).toBe(239700);
+  });
+
+  it('una pre-reserva en otra cabaña sí suma', () => {
+    const r = armarReporte({
+      ...base,
+      reservas: [reserva()],
+      preReservas: [{ eventId: 'otro-uid', cabana: 'cabana2', checkIn: '2027-03-10', checkOut: '2027-03-11' }],
+      hoy: '2027-03-01',
+    });
+    expect(r.totales.aprox).toBe(239700 + 79900);
+  });
+});

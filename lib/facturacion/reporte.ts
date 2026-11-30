@@ -88,8 +88,12 @@ export function armarReporte(p: {
   // Pre-reservas: solo noches futuras y siempre aprox. (pueden no pagarse nunca).
   // El UID de Google Calendar es "<eventId>@google.com".
   const uids = new Set(p.reservas.map((r) => r.uid.replace(/@google\.com$/, '')));
+  // Si la pre-reserva ya se pagó, la reserva aparece en el calendario de la
+  // cabaña con las mismas fechas: se cuenta una sola vez.
+  const yaReservada = (pre: PreReserva) =>
+    reservas.some((r) => r.cabana === pre.cabana && r.checkIn < pre.checkOut && pre.checkIn < r.checkOut);
   for (const pre of p.preReservas.filter(deLaCabana)) {
-    if (uids.has(pre.eventId)) continue;
+    if (uids.has(pre.eventId) || yaReservada(pre)) continue;
     const precio = precioSeguro(pre.checkIn, p.tarifas);
     for (const noche of nochesDe(pre.checkIn, pre.checkOut)) {
       if (enRango(noche) && noche >= p.hoy) balde(noche).aprox += precio;

@@ -37,7 +37,7 @@ El dueño quiere ver cuánto facturó por día, semana o mes y emitir recibos si
 
 ## Reglas del reporte (calculadas con código)
 - **Realizado:** noches ya pasadas de reservas no canceladas, a precio aprox. de `Tarifas`.
-- **Pre-reservas y futuras (aprox.):** noches futuras + pre-reservas `pending_payment` de Ellie. Siempre rotulado "aprox.".
+- **Pre-reservas y futuras (aprox.):** noches futuras + pre-reservas de los calendarios "pre-reservas cabaña1/2" (Airtable `pending_payment` queda como fuente alternativa desactivada). Una pre-reserva superpuesta con una reserva de la misma cabaña se cuenta una vez. Siempre rotulado "aprox.".
 - **Cobrado:** suma de `Monto recibido` de `Recibos`, en la fecha del recibo.
 - **Saldo pendiente:** total de reservas con recibo − cobrado.
 - Agrupación por día, semana (lunes a domingo) o mes, en hora de Argentina.
