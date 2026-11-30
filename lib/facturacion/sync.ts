@@ -20,7 +20,7 @@ export type FilaReserva = {
   estado: EstadoReserva;
 };
 
-function desdeEvento(e: EventoCabana, tarifas: Tarifa[]): FilaReserva {
+function desdeEvento(e: EventoCabana, tarifas: Tarifa[], hoy: string): FilaReserva {
   // Un mes sin tarifa no frena la sincronización: la reserva entra con precio 0.
   let total = 0;
   try {
@@ -37,7 +37,7 @@ function desdeEvento(e: EventoCabana, tarifas: Tarifa[]): FilaReserva {
     checkOut: e.end,
     noches: noches(e.start, e.end),
     precio: total,
-    estado: 'Futura',
+    estado: e.end <= hoy ? 'Realizada' : 'Futura',
   };
 }
 
@@ -47,19 +47,22 @@ const MAX_NOCHES_BOOKING = 30;
 const esBloqueoLargo = (e: EventoCabana) =>
   e.origen === 'Booking' && noches(e.start, e.end) > MAX_NOCHES_BOOKING;
 
-const CAMPOS_COMPARADOS =['cabana', 'huesped', 'checkIn', 'checkOut', 'noches', 'precio'] as const;
+const CAMPOS_COMPARADOS = ['cabana', 'huesped', 'checkIn', 'checkOut', 'noches', 'precio', 'estado'] as const;
 
+// Con historial: también carga las estadías ya terminadas (como Realizada).
+// Se usa una sola vez para traer el pasado de los calendarios.
 export function planificarSync(
   existentes: FilaReserva[],
   eventos: EventoCabana[],
   hoy: string,
   tarifas: Tarifa[],
   cabanasFallidas: CabinId[],
+  opciones: { historial?: boolean } = {},
 ): { crear: FilaReserva[]; actualizar: FilaReserva[] } {
   const vigentes = new Map(
     eventos
-      .filter((e) => e.end > hoy && !esBloqueoLargo(e))
-      .map((e) => [e.uid, desdeEvento(e, tarifas)] as const),
+      .filter((e) => (opciones.historial || e.end > hoy) && !esBloqueoLargo(e))
+      .map((e) => [e.uid, desdeEvento(e, tarifas, hoy)] as const),
   );
   const porUid = new Map(existentes.map((f) => [f.uid, f] as const));
 
@@ -123,7 +126,7 @@ export async function leerReservas(): Promise<FilaReserva[]> {
   return (await listar<CamposReserva>(TABLAS.reservas)).map(filaDesdeAirtable);
 }
 
-export async function ejecutarSync(): Promise<{
+export async function ejecutarSync(opciones: { historial?: boolean } = {}): Promise<{
   creadas: number;
   actualizadas: number;
   canceladas: number;
@@ -135,7 +138,7 @@ export async function ejecutarSync(): Promise<{
     leerReservas(),
     leerTarifas(),
   ]);
-  const plan = planificarSync(existentes, eventos, todayAR(), tarifas, cabanasFallidas);
+  const plan = planificarSync(existentes, eventos, todayAR(), tarifas, cabanasFallidas, opciones);
   const ahora = new Date().toISOString();
 
   await crear(TABLAS.reservas, plan.crear.map((f) => aCampos(f, ahora)));

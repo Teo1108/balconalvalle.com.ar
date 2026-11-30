@@ -18,7 +18,9 @@ export async function POST(req: Request) {
     return Response.json({ error: 'No autorizado' }, { status: 401 });
   }
   try {
-    const resumen = await ejecutarSync();
+    // ?historial=1 → carga única de las estadías pasadas.
+    const historial = new URL(req.url).searchParams.get('historial') === '1';
+    const resumen = await ejecutarSync({ historial });
     console.log('[sync-reservas]', resumen);
     // De paso, avisa a Bing (IndexNow) que revise el sitio esta semana.
     await submitIndexNow();

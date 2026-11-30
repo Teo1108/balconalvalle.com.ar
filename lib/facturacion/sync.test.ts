@@ -82,3 +82,29 @@ describe('mes sin tarifa', () => {
     expect(r.crear[0].precio).toBe(0);
   });
 });
+
+describe('modo historial', () => {
+  const PASADO = { start: '2027-02-10', end: '2027-02-12' };
+
+  it('carga eventos pasados como Realizada con precio', () => {
+    const r = planificarSync([], [evento(PASADO)], HOY, T, [], { historial: true });
+    expect(r.crear).toEqual([
+      expect.objectContaining({ checkIn: '2027-02-10', checkOut: '2027-02-12', noches: 2, precio: 199800, estado: 'Realizada' }),
+    ]);
+  });
+
+  it('una Futura que ya pasó y sigue en el calendario queda Realizada, sin duplicar', () => {
+    const r = planificarSync([fila({ checkIn: '2027-02-10', checkOut: '2027-02-12', noches: 2, precio: 199800 })], [evento(PASADO)], HOY, T, [], { historial: true });
+    expect(r.crear).toEqual([]);
+    expect(r.actualizar.map((f) => f.estado)).toEqual(['Realizada']);
+  });
+
+  it('sigue ignorando bloqueos largos de Booking', () => {
+    const r = planificarSync([], [evento({ origen: 'Booking', start: '2026-01-01', end: '2026-06-01' })], HOY, T, [], { historial: true });
+    expect(r.crear).toEqual([]);
+  });
+
+  it('sin la opción, los eventos pasados se ignoran como antes', () => {
+    expect(planificarSync([], [evento(PASADO)], HOY, T, []).crear).toEqual([]);
+  });
+});
