@@ -2,7 +2,7 @@ import Link from 'next/link';
 import GraficoFacturacion from '@/components/admin/grafico-facturacion';
 import type { CabinId } from '@/lib/disponibilidad';
 import { todayAR } from '@/lib/disponibilidad';
-import { leerPreReservas, leerRecibos } from '@/lib/facturacion/recibos';
+import { leerPreReservas, leerRecibos, reservasParaRecibo } from '@/lib/facturacion/recibos';
 import { armarReporte, type Agrupacion } from '@/lib/facturacion/reporte';
 import { leerReservas, leerTarifas } from '@/lib/facturacion/sync';
 import { emitirRecibo, salir } from './acciones';
@@ -38,9 +38,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
   ]);
   const { barras, totales } = armarReporte({ reservas, preReservas, recibos, tarifas, desde, hasta, agrupacion, hoy, cabana });
 
-  const proximas = reservas
-    .filter((r) => r.estado === 'Futura' && (!cabana || r.cabana === cabana))
-    .sort((a, b) => a.checkIn.localeCompare(b.checkIn));
+  const proximas = reservasParaRecibo(reservas, recibos, hoy).filter((r) => !cabana || r.cabana === cabana);
   const recibidoPorReserva = (uid: string) => recibos.filter((r) => r.reservaUid === uid).reduce((s, r) => s + r.recibido, 0);
 
   return (
@@ -89,7 +87,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
           ['Realizado', totales.realizado],
           ['Pre-reservas y futuras (aprox.)', totales.aprox],
           ['Cobrado', totales.cobrado],
-          ['Saldo pendiente', totales.saldoPendiente],
+          ['Saldo pendiente (todas las fechas)', totales.saldoPendiente],
         ].map(([titulo, valor]) => (
           <div key={titulo} className="rounded-2xl bg-white p-4 shadow">
             <p className="text-sm text-valle-dark/70">{titulo}</p>
@@ -106,7 +104,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
       </section>
 
       <section className="rounded-2xl bg-white p-4 shadow">
-        <h2 className="mb-4 text-xl font-bold">Próximas reservas</h2>
+        <h2 className="mb-4 text-xl font-bold">Reservas para cobrar</h2>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-left text-valle-dark/70">
@@ -139,7 +137,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
               ))}
               {proximas.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-valle-dark/60">No hay reservas futuras.</td>
+                  <td colSpan={6} className="py-6 text-center text-valle-dark/60">No hay reservas para cobrar.</td>
                 </tr>
               )}
             </tbody>

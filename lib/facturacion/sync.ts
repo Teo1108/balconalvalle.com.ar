@@ -21,7 +21,13 @@ export type FilaReserva = {
 };
 
 function desdeEvento(e: EventoCabana, tarifas: Tarifa[]): FilaReserva {
-  const { noches, total } = precioEstadia(e.start, e.end, tarifas);
+  // Un mes sin tarifa no frena la sincronización: la reserva entra con precio 0.
+  let total = 0;
+  try {
+    total = precioEstadia(e.start, e.end, tarifas).total;
+  } catch (err) {
+    console.error(`[sync-reservas] sin tarifa para ${e.start}:`, err);
+  }
   return {
     uid: e.uid,
     cabana: e.cabana,
@@ -29,7 +35,7 @@ function desdeEvento(e: EventoCabana, tarifas: Tarifa[]): FilaReserva {
     huesped: e.origen === 'Google' ? e.summary : '',
     checkIn: e.start,
     checkOut: e.end,
-    noches,
+    noches: noches(e.start, e.end),
     precio: total,
     estado: 'Futura',
   };

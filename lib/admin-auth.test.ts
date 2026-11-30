@@ -47,3 +47,10 @@ describe('contraseña', () => {
     expect(claveCorrecta('')).toBe(false);
   });
 });
+
+describe('secreto de sesión corto', () => {
+  it('un secreto de menos de 32 caracteres no sirve', async () => {
+    vi.stubEnv('ADMIN_SESSION_SECRET', 'corto');
+    await expect(crearSesion()).rejects.toThrow(/ADMIN_SESSION_SECRET/);
+  });
+});

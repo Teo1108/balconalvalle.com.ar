@@ -4,7 +4,11 @@ import { claveCorrecta, COOKIE_SESION, crearSesion, DURACION_SESION_S } from '@/
 
 async function ingresar(form: FormData) {
   'use server';
-  if (!claveCorrecta(String(form.get('clave') ?? ''))) redirect('/admin/login?error=1');
+  if (!claveCorrecta(String(form.get('clave') ?? ''))) {
+    // Frena los intentos por fuerza bruta.
+    await new Promise((r) => setTimeout(r, 1500));
+    redirect('/admin/login?error=1');
+  }
   cookies().set(COOKIE_SESION, await crearSesion(), {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',

@@ -30,3 +30,31 @@ describe('recibos', () => {
     });
   });
 });
+
+import { reservasParaRecibo } from './recibos';
+import type { FilaReserva } from './sync';
+
+const res = (p: Partial<FilaReserva>): FilaReserva => ({
+  uid: 'u', cabana: 'cabana1', origen: 'Google', huesped: 'X', checkIn: '2027-03-01', checkOut: '2027-03-03',
+  noches: 2, precio: 100, estado: 'Futura', ...p,
+});
+
+describe('reservasParaRecibo', () => {
+  it('incluye futuras, realizadas recientes o con saldo, y excluye canceladas', () => {
+    const lista = reservasParaRecibo(
+      [
+        res({ uid: 'futura', checkIn: '2027-04-01', checkOut: '2027-04-03' }),
+        res({ uid: 'realizada-reciente', estado: 'Realizada', checkOut: '2027-03-20' }),
+        res({ uid: 'realizada-vieja-pagada', estado: 'Realizada', checkOut: '2027-01-10' }),
+        res({ uid: 'realizada-vieja-con-saldo', estado: 'Realizada', checkOut: '2027-01-05' }),
+        res({ uid: 'cancelada', estado: 'Cancelada', checkIn: '2027-04-01', checkOut: '2027-04-03' }),
+      ],
+      [
+        { numero: 'REC-0001', fecha: '2027-01-10', huesped: 'X', cabana: 'cabana1', checkIn: '', checkOut: '', total: 100, recibido: 100, reservaUid: 'realizada-vieja-pagada' },
+        { numero: 'REC-0002', fecha: '2027-01-05', huesped: 'X', cabana: 'cabana1', checkIn: '', checkOut: '', total: 100, recibido: 10, reservaUid: 'realizada-vieja-con-saldo' },
+      ],
+      '2027-03-25',
+    );
+    expect(lista.map((r) => r.uid)).toEqual(['realizada-vieja-con-saldo', 'realizada-reciente', 'futura']);
+  });
+});

@@ -7,12 +7,12 @@ export const DURACION_SESION_S = 30 * 24 * 60 * 60; // 30 días
 
 function secreto(): Uint8Array | null {
   const s = process.env.ADMIN_SESSION_SECRET;
-  return s ? new TextEncoder().encode(s) : null;
+  return s && s.length >= 32 ? new TextEncoder().encode(s) : null;
 }
 
 export async function crearSesion(): Promise<string> {
   const key = secreto();
-  if (!key) throw new Error('Falta ADMIN_SESSION_SECRET');
+  if (!key) throw new Error('Falta ADMIN_SESSION_SECRET (mínimo 32 caracteres)');
   return new SignJWT({ rol: 'admin' })
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()

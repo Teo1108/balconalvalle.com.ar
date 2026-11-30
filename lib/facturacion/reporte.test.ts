@@ -89,3 +89,37 @@ describe('armarReporte', () => {
     expect(r.totales.aprox).toBe(79900);
   });
 });
+
+describe('arreglos de la revisión', () => {
+  it('una pre-reserva vencida no cuenta como realizado ni suma noches pasadas', () => {
+    const r = armarReporte({
+      ...base,
+      reservas: [],
+      preReservas: [{ eventId: 'ev1', cabana: 'cabana1', checkIn: '2027-03-10', checkOut: '2027-03-13' }],
+      hoy: '2027-03-12',
+    });
+    expect(r.totales).toMatchObject({ realizado: 0, aprox: 79900 });
+  });
+
+  it('las reservas usan el precio guardado, no la tarifa actual', () => {
+    const tarifasNuevas = T.map((t) => ({ ...t, precioNoche: t.precioNoche * 2 }));
+    const r = armarReporte({ ...base, tarifas: tarifasNuevas, reservas: [reserva()], hoy: '2027-04-01' });
+    expect(r.totales.realizado).toBe(239700);
+  });
+
+  it('una pre-reserva en un mes sin tarifa no rompe el reporte', () => {
+    const r = armarReporte({
+      ...base,
+      tarifas: T.slice(0, 1),
+      reservas: [],
+      preReservas: [{ eventId: 'ev1', cabana: 'cabana1', checkIn: '2027-03-10', checkOut: '2027-03-12' }],
+      hoy: '2027-03-01',
+    });
+    expect(r.totales.aprox).toBe(0);
+  });
+
+  it('el saldo pendiente no incluye reservas canceladas', () => {
+    const r = armarReporte({ ...base, reservas: [reserva({ estado: 'Cancelada' })], recibos: [recibo()], hoy: '2027-03-01' });
+    expect(r.totales.saldoPendiente).toBe(0);
+  });
+});

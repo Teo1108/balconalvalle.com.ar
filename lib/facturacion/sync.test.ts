@@ -74,3 +74,11 @@ describe('planificarSync', () => {
     expect(r.actualizar).toEqual([]);
   });
 });
+
+describe('mes sin tarifa', () => {
+  it('no rompe la sincronización: carga la reserva con precio 0', () => {
+    const r = planificarSync([], [evento()], HOY, T.slice(0, 1), []);
+    expect(r.crear).toHaveLength(1);
+    expect(r.crear[0].precio).toBe(0);
+  });
+});

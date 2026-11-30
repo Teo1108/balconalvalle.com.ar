@@ -2,6 +2,7 @@
 import type { CabinId } from '@/lib/disponibilidad';
 import { listar, TABLAS } from './airtable';
 import type { FilaRecibo, PreReserva } from './reporte';
+import type { FilaReserva } from './sync';
 
 export const PIE_RECIBO = 'Comprobante interno. No válido como factura.';
 
@@ -49,4 +50,19 @@ export async function leerPreReservas(): Promise<PreReserva[]> {
         checkOut: fechaAR(String(r.fields.endtime)),
       };
     });
+}
+
+// Reservas a las que se les puede emitir recibo: futuras, terminadas hace
+// menos de 30 días, o terminadas con saldo pendiente. Nunca canceladas.
+export function reservasParaRecibo(reservas: FilaReserva[], recibos: FilaRecibo[], hoy: string): FilaReserva[] {
+  const hace30 = new Date(Date.parse(`${hoy}T00:00:00Z`) - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const recibido = (uid: string) => recibos.filter((r) => r.reservaUid === uid).reduce((s, r) => s + r.recibido, 0);
+  return reservas
+    .filter((r) => {
+      if (r.estado === 'Cancelada') return false;
+      if (r.estado === 'Futura' || r.checkOut >= hace30) return true;
+      const pagos = recibos.filter((x) => x.reservaUid === r.uid);
+      return pagos.length > 0 && recibido(r.uid) < r.precio;
+    })
+    .sort((a, b) => a.checkOut.localeCompare(b.checkOut));
 }

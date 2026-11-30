@@ -39,6 +39,15 @@ function claveDe(fecha: string, agrupacion: Agrupacion): string {
   return sumarDias(fecha, -((diaSemana + 6) % 7)); // lunes de esa semana
 }
 
+// Un mes sin tarifa no rompe el reporte: esas noches valen 0.
+function precioSeguro(checkIn: string, tarifas: Tarifa[]): number {
+  try {
+    return precioNoche(checkIn, tarifas);
+  } catch {
+    return 0;
+  }
+}
+
 function nochesDe(checkIn: string, checkOut: string): string[] {
   const lista: string[] = [];
   for (let d = checkIn; d < checkOut; d = sumarDias(d, 1)) lista.push(d);
@@ -65,24 +74,30 @@ export function armarReporte(p: {
     return baldes.get(clave)!;
   };
 
-  const sumarNoches = (checkIn: string, checkOut: string) => {
-    const precio = precioNoche(checkIn, p.tarifas);
-    for (const noche of nochesDe(checkIn, checkOut)) {
+  // Reservas: precio guardado al sincronizar (no cambia si después suben las tarifas).
+  const reservas = p.reservas.filter((r) => r.estado !== 'Cancelada' && deLaCabana(r));
+  for (const r of reservas) {
+    const precio = r.noches > 0 ? r.precio / r.noches : 0;
+    for (const noche of nochesDe(r.checkIn, r.checkOut)) {
       if (!enRango(noche)) continue;
       if (noche < p.hoy) balde(noche).realizado += precio;
       else balde(noche).aprox += precio;
     }
-  };
+  }
 
-  const reservas = p.reservas.filter((r) => r.estado !== 'Cancelada' && deLaCabana(r));
-  for (const r of reservas) sumarNoches(r.checkIn, r.checkOut);
-
+  // Pre-reservas: solo noches futuras y siempre aprox. (pueden no pagarse nunca).
   // El UID de Google Calendar es "<eventId>@google.com".
   const uids = new Set(p.reservas.map((r) => r.uid.replace(/@google\.com$/, '')));
   for (const pre of p.preReservas.filter(deLaCabana)) {
-    if (!uids.has(pre.eventId)) sumarNoches(pre.checkIn, pre.checkOut);
+    if (uids.has(pre.eventId)) continue;
+    const precio = precioSeguro(pre.checkIn, p.tarifas);
+    for (const noche of nochesDe(pre.checkIn, pre.checkOut)) {
+      if (enRango(noche) && noche >= p.hoy) balde(noche).aprox += precio;
+    }
   }
 
+  // Lo cobrado de una reserva cancelada cuenta como cobrado, pero no deja saldo.
+  const canceladas = new Set(p.reservas.filter((r) => r.estado === 'Cancelada').map((r) => r.uid));
   const recibos = p.recibos.filter(deLaCabana);
   for (const rec of recibos) if (enRango(rec.fecha)) balde(rec.fecha).cobrado += rec.recibido;
 
@@ -95,7 +110,7 @@ export function armarReporte(p: {
       realizado: sumar('realizado'),
       aprox: sumar('aprox'),
       cobrado: sumar('cobrado'),
-      saldoPendiente: saldoPendiente(recibos),
+      saldoPendiente: saldoPendiente(recibos.filter((r) => !canceladas.has(r.reservaUid))),
     },
   };
 }
