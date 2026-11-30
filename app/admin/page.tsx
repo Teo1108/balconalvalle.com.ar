@@ -65,6 +65,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
   const { barras, totales } = armarReporte({ reservas, preReservas, recibos, tarifas, desde, hasta, agrupacion, hoy, cabana });
 
   const proximas = reservasParaRecibo(reservas, recibos, hoy).filter((r) => !cabana || r.cabana === cabana);
+  // Reservas que tienen al menos una noche dentro del rango filtrado.
+  const reservasDelPeriodo = reservas
+    .filter((r) => r.estado !== 'Cancelada' && (!cabana || r.cabana === cabana) && r.checkIn <= hasta && r.checkOut > desde)
+    .sort((a, b) => a.checkIn.localeCompare(b.checkIn));
   const recibidoPorReserva = (uid: string) => recibos.filter((r) => r.reservaUid === uid).reduce((s, r) => s + r.recibido, 0);
 
   const cabanasVistas: CabinId[] = cabana ? [cabana] : ['cabana1', 'cabana2'];
@@ -162,6 +166,45 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         <p className="mt-2 text-xs text-valle-dark/60">
           Montos calculados con la tabla Tarifas. Pre-reservas y noches futuras son aproximados: el huésped puede cancelar.
         </p>
+      </section>
+
+      <section className="rounded-2xl bg-white p-4 shadow">
+        <h2 className="mb-4 text-xl font-bold">Reservas del período ({reservasDelPeriodo.length})</h2>
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead className="text-left text-valle-dark/70">
+              <tr>
+                <th className="py-2 pr-3">Cabaña</th>
+                <th className="pr-3">Huésped</th>
+                <th className="pr-3">Fechas</th>
+                <th className="pr-3">Noches</th>
+                <th className="pr-3">Total (aprox.)</th>
+                <th className="pr-3">Recibido</th>
+                <th className="pr-3">Estado</th>
+                <th>Notas del calendario</th>
+              </tr>
+            </thead>
+            <tbody>
+              {reservasDelPeriodo.map((r) => (
+                <tr key={r.uid} className="border-t align-top">
+                  <td className="py-2 pr-3">{NOMBRE_CABANA[r.cabana]}</td>
+                  <td className="pr-3">{r.huesped || <span className="text-valle-dark/50">{r.origen}</span>}</td>
+                  <td className="whitespace-nowrap pr-3">{ddmm(r.checkIn)}/{r.checkIn.slice(0, 4)} → {ddmm(r.checkOut)}/{r.checkOut.slice(0, 4)}</td>
+                  <td className="pr-3">{r.noches}</td>
+                  <td className="pr-3">{pesos(r.precio)}</td>
+                  <td className="pr-3">{pesos(recibidoPorReserva(r.uid))}</td>
+                  <td className="pr-3">{r.estado}</td>
+                  <td className="max-w-xs whitespace-pre-line text-xs text-valle-dark/80">{r.descripcion || '—'}</td>
+                </tr>
+              ))}
+              {reservasDelPeriodo.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="py-6 text-center text-valle-dark/60">No hay reservas en este período.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </section>
       </>
       )}
