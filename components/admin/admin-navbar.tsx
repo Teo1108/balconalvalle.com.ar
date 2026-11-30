@@ -1,0 +1,244 @@
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { AnimatePresence, motion } from 'framer-motion';
+import {
+  BarChart3,
+  BedDouble,
+  ChevronDown,
+  Compass,
+  LogOut,
+  Menu,
+  Receipt,
+  Users,
+  Wallet,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
+
+export type PestanaAdmin = { id: string; label: string; href: string };
+
+type Item = { id: string; descripcion: string; icono: LucideIcon };
+const GRUPOS: Array<{ id: string; label: string; items: Item[] }> = [
+  {
+    id: 'plata',
+    label: 'Plata',
+    items: [
+      { id: 'facturacion', descripcion: 'Realizado, aprox. y cobrado; año contra año', icono: BarChart3 },
+      { id: 'recibos', descripcion: 'Reservas para cobrar y recibos emitidos', icono: Receipt },
+      { id: 'gastos', descripcion: 'Gastos por categoría y ganancia real', icono: Wallet },
+    ],
+  },
+  {
+    id: 'analisis',
+    label: 'Análisis',
+    items: [
+      { id: 'ocupacion', descripcion: 'Ocupación %, noches libres y huecos', icono: BedDouble },
+      { id: 'origen', descripcion: 'Canales, anticipación y pre-reservas', icono: Compass },
+      { id: 'huespedes', descripcion: 'Huéspedes que vuelven', icono: Users },
+    ],
+  },
+];
+
+// Relieve: barra con canal hundido y botón embutido con varias capas de sombra.
+const SOMBRA_BARRA =
+  'shadow-[inset_0_1px_0_rgba(250,246,240,0.08),inset_0_-1px_0_rgba(0,0,0,0.45),0_10px_30px_-8px_rgba(44,24,16,0.65),0_2px_6px_rgba(44,24,16,0.35)]';
+const SOMBRA_CANAL = 'shadow-[inset_0_2px_4px_rgba(0,0,0,0.45),inset_0_-1px_0_rgba(250,246,240,0.06)]';
+const SOMBRA_BOTON =
+  'shadow-[inset_0_1px_0_rgba(250,246,240,0.35),inset_0_-2px_0_rgba(0,0,0,0.25),0_1px_2px_rgba(0,0,0,0.4),0_4px_12px_-2px_rgba(122,43,30,0.7)]';
+const FONDO = 'bg-gradient-to-b from-[#3a2117] to-valle-dark';
+
+export default function AdminNavbar({
+  pestanas,
+  activa,
+  salir,
+}: {
+  pestanas: PestanaAdmin[];
+  activa: string;
+  salir: () => Promise<void>;
+}) {
+  const [abierto, setAbierto] = useState<string | null>(null);
+  const [movil, setMovil] = useState(false);
+  const [seccionMovil, setSeccionMovil] = useState<string | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout>>();
+  const porId = new Map(pestanas.map((p) => [p.id, p]));
+  const nombreActiva = porId.get(activa)?.label ?? '';
+
+  useEffect(() => {
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && (setAbierto(null), setMovil(false));
+    window.addEventListener('keydown', esc);
+    return () => window.removeEventListener('keydown', esc);
+  }, []);
+
+  const abrir = (id: string) => {
+    clearTimeout(timer.current);
+    setAbierto(id);
+  };
+  const cerrarPronto = () => {
+    timer.current = setTimeout(() => setAbierto(null), 150);
+  };
+  const grupo = GRUPOS.find((g) => g.id === abierto);
+
+  const ItemLink = ({ item, onClick }: { item: Item; onClick?: () => void }) => {
+    const p = porId.get(item.id);
+    if (!p) return null;
+    const Icono = item.icono;
+    const esActiva = item.id === activa;
+    return (
+      <Link
+        href={p.href}
+        onClick={onClick}
+        className={`group flex items-start gap-3 rounded-xl p-3 transition-colors hover:bg-valle-cream/[0.06] ${esActiva ? 'bg-valle-cream/[0.08]' : ''}`}
+      >
+        <span className={`mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-valle-dark ${esActiva ? 'text-valle-cream' : 'text-valle-sand'} ${SOMBRA_CANAL}`}>
+          <Icono size={18} />
+        </span>
+        <span>
+          <span className="block font-semibold text-valle-cream group-hover:text-valle-sand">{p.label}</span>
+          <span className="block text-sm text-valle-cream/60">{item.descripcion}</span>
+        </span>
+      </Link>
+    );
+  };
+
+  return (
+    <nav
+      aria-label="Administración"
+      className={`relative z-40 rounded-2xl border border-black/40 ${FONDO} ${SOMBRA_BARRA}`}
+      onMouseLeave={cerrarPronto}
+    >
+      <div className="flex items-center justify-between gap-3 px-4 py-2.5">
+        <div className="min-w-0">
+          <p className="text-lg font-bold leading-tight text-valle-cream">Balcón al Valle</p>
+          <p className="text-xs text-valle-sand">Administración · {nombreActiva}</p>
+        </div>
+
+        {/* Escritorio */}
+        <div className={`hidden items-center gap-1 rounded-xl bg-black/20 p-1 md:flex ${SOMBRA_CANAL}`}>
+          {GRUPOS.map((g) => {
+            const contieneActiva = g.items.some((i) => i.id === activa);
+            return (
+              <button
+                key={g.id}
+                type="button"
+                onMouseEnter={() => abrir(g.id)}
+                onFocus={() => abrir(g.id)}
+                onClick={() => (abierto === g.id ? setAbierto(null) : abrir(g.id))}
+                aria-expanded={abierto === g.id}
+                aria-haspopup="true"
+                className="relative flex items-center gap-1 rounded-lg px-4 py-1.5 text-sm font-medium text-valle-cream/85 transition-colors hover:text-valle-cream"
+              >
+                {(abierto ? abierto === g.id : contieneActiva) && (
+                  <motion.span
+                    layoutId="admin-pestana"
+                    className="absolute inset-0 rounded-lg bg-valle-cream/10"
+                    transition={{ type: 'spring', bounce: 0.2, duration: 0.4 }}
+                  />
+                )}
+                <span className="relative">{g.label}</span>
+                <ChevronDown size={14} className={`relative transition-transform ${abierto === g.id ? 'rotate-180' : ''}`} />
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center gap-2">
+          <form action={salir} className="hidden md:block">
+            <button
+              className={`flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-[#9a3a29] to-valle-brown px-4 py-2 text-sm font-semibold text-valle-cream transition-transform active:translate-y-px ${SOMBRA_BOTON}`}
+            >
+              <LogOut size={15} /> Salir
+            </button>
+          </form>
+          <button
+            type="button"
+            className="rounded-lg p-1.5 text-valle-cream md:hidden"
+            onClick={() => setMovil((v) => !v)}
+            aria-label={movil ? 'Cerrar menú' : 'Abrir menú'}
+            aria-expanded={movil}
+          >
+            {movil ? <X size={24} /> : <Menu size={24} />}
+          </button>
+        </div>
+      </div>
+
+      {/* Desplegable de escritorio */}
+      <AnimatePresence>
+        {grupo && (
+          <motion.div
+            key="panel"
+            initial={{ opacity: 0, y: -6, scale: 0.98 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: -6, scale: 0.98 }}
+            transition={{ duration: 0.18 }}
+            onMouseEnter={() => clearTimeout(timer.current)}
+            className="absolute inset-x-0 top-full hidden pt-2 md:block"
+          >
+            <motion.div layout className={`mx-auto max-w-3xl overflow-hidden rounded-2xl border border-black/40 p-3 ${FONDO} ${SOMBRA_BARRA}`}>
+              <AnimatePresence mode="wait" initial={false}>
+                <motion.div
+                  key={grupo.id}
+                  initial={{ opacity: 0, x: 12 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -12 }}
+                  transition={{ duration: 0.16 }}
+                  className="grid grid-cols-3 gap-1"
+                >
+                  {grupo.items.map((i) => (
+                    <ItemLink key={i.id} item={i} onClick={() => setAbierto(null)} />
+                  ))}
+                </motion.div>
+              </AnimatePresence>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Celular: acordeón */}
+      <AnimatePresence initial={false}>
+        {movil && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.25 }}
+            className="overflow-hidden md:hidden"
+          >
+            <div className="space-y-1 border-t border-black/40 px-3 pb-4 pt-2">
+              {GRUPOS.map((g) => (
+                <div key={g.id} className={`rounded-xl bg-black/15 ${SOMBRA_CANAL}`}>
+                  <button
+                    type="button"
+                    onClick={() => setSeccionMovil((s) => (s === g.id ? null : g.id))}
+                    aria-expanded={seccionMovil === g.id}
+                    className="flex w-full items-center justify-between px-3 py-3 font-semibold text-valle-cream"
+                  >
+                    {g.label}
+                    <ChevronDown size={18} className={`transition-transform ${seccionMovil === g.id ? 'rotate-180' : ''}`} />
+                  </button>
+                  <AnimatePresence initial={false}>
+                    {seccionMovil === g.id && (
+                      <motion.div initial={{ height: 0 }} animate={{ height: 'auto' }} exit={{ height: 0 }} transition={{ duration: 0.22 }} className="overflow-hidden">
+                        <div className="px-1 pb-2">
+                          {g.items.map((i) => (
+                            <ItemLink key={i.id} item={i} onClick={() => setMovil(false)} />
+                          ))}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              ))}
+              <form action={salir}>
+                <button className={`mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#9a3a29] to-valle-brown px-4 py-3 font-semibold text-valle-cream ${SOMBRA_BOTON}`}>
+                  <LogOut size={16} /> Salir
+                </button>
+              </form>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </nav>
+  );
+}

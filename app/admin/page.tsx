@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import AdminNavbar from '@/components/admin/admin-navbar';
 import GraficoFacturacion from '@/components/admin/grafico-facturacion';
 import GraficoComparacion from '@/components/admin/grafico-comparacion';
 import GraficoOcupacion from '@/components/admin/grafico-ocupacion';
@@ -99,26 +100,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
 
   return (
     <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
-      <header className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold">Administración</h1>
-        <form action={salir}>
-          <button className="text-sm text-valle-dark/70 underline">Salir</button>
-        </form>
-      </header>
-
-      <nav className="flex flex-wrap gap-2">
-        {PESTANAS.map(([t, nombre]) => (
-          <Link
-            key={t}
-            href={urlTab(t)}
-            className={`rounded-full px-4 py-2 text-sm font-semibold ${
-              tab === t ? 'bg-valle-brown text-valle-cream' : 'bg-white text-valle-dark shadow hover:bg-valle-sand/30'
-            }`}
-          >
-            {nombre}
-          </Link>
-        ))}
-      </nav>
+      <AdminNavbar
+        pestanas={PESTANAS.map(([t, nombre]) => ({ id: t, label: nombre, href: urlTab(t) }))}
+        activa={tab}
+        salir={salir}
+      />
 
       {searchParams.error && (
         <p className="rounded-lg bg-red-100 px-4 py-2 text-red-800">
