@@ -20,7 +20,9 @@ const CANALES: Canal[] = ['Booking', 'Ellie', 'Despegar', 'Directo'];
 export function canalDe(r: FilaReserva): Canal {
   if (r.origen === 'Booking') return 'Booking';
   if (r.origen === 'Despegar') return 'Despegar';
-  return /^reserva cabania/i.test(r.huesped.trim()) ? 'Ellie' : 'Directo';
+  // Ellie deja el código de reserva (BV-XXXXX) en la descripción del evento.
+  const esEllie = /c[oó]digo:\s*BV-/i.test(r.descripcion ?? '') || /^(pre-)?reserva cabania/i.test(r.huesped.trim());
+  return esEllie ? 'Ellie' : 'Directo';
 }
 
 export function origenes(

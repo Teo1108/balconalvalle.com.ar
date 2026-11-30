@@ -493,6 +493,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                 <th className="pr-3">Fechas</th>
                 <th className="pr-3">Total (aprox.)</th>
                 <th className="pr-3">Recibido</th>
+                <th className="pr-3">Notas del calendario</th>
                 <th>Emitir recibo</th>
               </tr>
             </thead>
@@ -504,6 +505,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                   <td className="pr-3 whitespace-nowrap">{r.checkIn} → {r.checkOut} ({r.noches} n.)</td>
                   <td className="pr-3">{pesos(r.precio)}</td>
                   <td className="pr-3">{pesos(recibidoPorReserva(r.uid))}</td>
+                  <td className="max-w-xs whitespace-pre-line pr-3 text-xs text-valle-dark/80">{r.descripcion || '—'}</td>
                   <td>
                     <form action={emitirRecibo} className="flex flex-wrap gap-2">
                       <input type="hidden" name="reservaUid" value={r.uid} />
@@ -516,7 +518,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
               ))}
               {proximas.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-6 text-center text-valle-dark/60">No hay reservas para cobrar.</td>
+                  <td colSpan={7} className="py-6 text-center text-valle-dark/60">No hay reservas para cobrar.</td>
                 </tr>
               )}
             </tbody>

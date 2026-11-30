@@ -133,3 +133,18 @@ describe('eventos que no son estadías', () => {
     expect(r.crear).toEqual([]);
   });
 });
+
+describe('descripción', () => {
+  it('guarda la descripción y la actualiza si cambia', () => {
+    const nueva = planificarSync([], [{ ...evento(), descripcion: 'seña paga' }], HOY, T, []);
+    expect(nueva.crear[0].descripcion).toBe('seña paga');
+    const cambio = planificarSync([fila({ descripcion: 'seña paga' })], [{ ...evento(), descripcion: 'seña y saldo pagos' }], HOY, T, []);
+    expect(cambio.actualizar[0].descripcion).toBe('seña y saldo pagos');
+  });
+
+  it('con historial también completa datos de estadías ya realizadas', () => {
+    const r = planificarSync([fila({ estado: 'Realizada', checkIn: '2027-02-10', checkOut: '2027-02-12', noches: 2, precio: 199800 })],
+      [{ ...evento({ start: '2027-02-10', end: '2027-02-12' }), descripcion: 'pagó todo' }], HOY, T, [], { historial: true });
+    expect(r.actualizar.map((f) => [f.estado, f.descripcion])).toEqual([['Realizada', 'pagó todo']]);
+  });
+});

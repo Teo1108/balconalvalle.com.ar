@@ -74,3 +74,12 @@ describe('fecha de creación y Despegar', () => {
     expect(r[1].uid).toBe('desp2');
   });
 });
+
+describe('descripción del evento', () => {
+  it('lee DESCRIPTION con saltos de línea y caracteres escapados', () => {
+    const ics = ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:x@google.com', 'SUMMARY:Ana',
+      'DESCRIPTION:Pagó seña $20.000\\, por transferencia\\nSaldo al llegar',
+      'DTSTART;VALUE=DATE:20270310', 'DTEND;VALUE=DATE:20270312', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    expect(parseIcsEvents(ics)[0].descripcion).toBe('Pagó seña $20.000, por transferencia\nSaldo al llegar');
+  });
+});

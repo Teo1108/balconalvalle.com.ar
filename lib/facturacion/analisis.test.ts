@@ -152,3 +152,9 @@ describe('ganancia', () => {
     expect(res.gastos).toBe(120);
   });
 });
+
+describe('Ellie por código de reserva', () => {
+  it('una reserva con "Código: BV-" en la descripción es de Ellie', () => {
+    expect(canalDe(r({ huesped: 'fabio balda', descripcion: 'Reserva de cabania1\nCódigo: BV-RT6RV' }))).toBe('Ellie');
+  });
+});

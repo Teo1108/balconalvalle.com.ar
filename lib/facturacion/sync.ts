@@ -20,6 +20,7 @@ export type FilaReserva = {
   precio: number;
   estado: EstadoReserva;
   creada?: string; // fecha en que se creó el evento (YYYY-MM-DD); Booking no la trae
+  descripcion?: string; // notas del evento (pagos anotados a mano, código de Ellie, etc.)
 };
 
 function desdeEvento(e: EventoCabana, tarifas: Tarifa[], hoy: string): FilaReserva {
@@ -41,6 +42,7 @@ function desdeEvento(e: EventoCabana, tarifas: Tarifa[], hoy: string): FilaReser
     precio: total,
     estado: e.end <= hoy ? 'Realizada' : 'Futura',
     ...(e.creado ? { creada: e.creado } : {}),
+    ...(e.descripcion ? { descripcion: e.descripcion } : {}),
   };
 }
 
@@ -55,7 +57,7 @@ const FECHA_MINIMA = '2000-01-01';
 // Reuniones anotadas en el calendario de la cabaña tampoco son estadías.
 const esReunion = (e: EventoCabana) => /^reuni[oó]n/i.test(e.summary.trim());
 
-const CAMPOS_COMPARADOS = ['cabana', 'huesped', 'checkIn', 'checkOut', 'noches', 'precio', 'estado', 'creada'] as const;
+const CAMPOS_COMPARADOS = ['cabana', 'huesped', 'checkIn', 'checkOut', 'noches', 'precio', 'estado', 'creada', 'descripcion'] as const;
 
 // Con historial: también carga las estadías ya terminadas (como Realizada).
 // Se usa una sola vez para traer el pasado de los calendarios.
@@ -78,6 +80,15 @@ export function planificarSync(
   const aActualizar: FilaReserva[] = [];
 
   for (const fila of existentes) {
+    // Con historial, a las ya realizadas se les completan notas y fecha de
+    // creación, sin tocar el precio guardado.
+    if (fila.estado === 'Realizada' && opciones.historial) {
+      const nueva = vigentes.get(fila.uid);
+      if (nueva && (nueva.descripcion !== fila.descripcion || (nueva.creada && nueva.creada !== fila.creada))) {
+        aActualizar.push({ ...fila, descripcion: nueva.descripcion, creada: nueva.creada ?? fila.creada });
+      }
+      continue;
+    }
     if (fila.estado !== 'Futura') continue;
     const nueva = vigentes.get(fila.uid);
     if (nueva) {
@@ -109,6 +120,7 @@ export function filaDesdeAirtable(r: { id: string; fields: CamposReserva }): Fil
     precio: Number(f['Precio aprox (ARS)'] ?? 0),
     estado: (f.Estado as EstadoReserva) ?? 'Futura',
     ...(f.Creada ? { creada: String(f.Creada) } : {}),
+    ...(f['Descripción'] ? { descripcion: String(f['Descripción']) } : {}),
   };
 }
 
@@ -125,6 +137,7 @@ function aCampos(f: FilaReserva, ahora: string): CamposReserva {
     Estado: f.estado,
     'Última sincronización': ahora,
     ...(f.creada ? { Creada: f.creada } : {}),
+    'Descripción': f.descripcion ?? '',
   };
 }
 

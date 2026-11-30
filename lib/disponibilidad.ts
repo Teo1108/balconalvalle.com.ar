@@ -53,7 +53,17 @@ function unfold(ics: string): string[] {
 type Range = { start: string; end: string }; // end exclusivo (día de check-out)
 
 // creado: fecha (Argentina) en que se creó el evento, si el calendario la informa.
-export type IcsEvent = { uid: string; summary: string; start: string; end: string; creado?: string };
+// descripcion: notas del evento (ahí se anotan, por ejemplo, los pagos).
+export type IcsEvent = {
+  uid: string;
+  summary: string;
+  start: string;
+  end: string;
+  creado?: string;
+  descripcion?: string;
+};
+
+const desescapar = (v: string) => v.replace(/\\n/gi, '\n').replace(/\\([,;\\])/g, '$1');
 
 export function parseIcsEvents(ics: string): IcsEvent[] {
   const events: IcsEvent[] = [];
@@ -61,6 +71,7 @@ export function parseIcsEvents(ics: string): IcsEvent[] {
   let end: string | null = null;
   let uid = '';
   let summary = '';
+  let descripcion = '';
   let creado: string | null = null;
   let cancelled = false;
   let inEvent = false;
@@ -69,13 +80,20 @@ export function parseIcsEvents(ics: string): IcsEvent[] {
     if (line === 'BEGIN:VEVENT') {
       inEvent = true;
       start = end = creado = null;
-      uid = summary = '';
+      uid = summary = descripcion = '';
       cancelled = false;
     } else if (line === 'END:VEVENT') {
       if (inEvent && start && !cancelled) {
         // Evento sin DTEND o que termina el mismo día: ocupa ese día.
         const e = end && end > start ? end : nextDay(start);
-        events.push(creado ? { uid, summary, start, end: e, creado } : { uid, summary, start, end: e });
+        events.push({
+          uid,
+          summary,
+          start,
+          end: e,
+          ...(creado ? { creado } : {}),
+          ...(descripcion ? { descripcion } : {}),
+        });
       }
       inEvent = false;
     } else if (inEvent) {
@@ -87,7 +105,8 @@ export function parseIcsEvents(ics: string): IcsEvent[] {
       else if (name === 'DTEND') end = icsValueToLocalDate(value);
       else if (name === 'UID') uid = value;
       else if (name === 'CREATED') creado = icsValueToLocalDate(value);
-      else if (name === 'SUMMARY') summary = value.replace(/\\([,;\\])/g, '$1').replace(/\\n/gi, ' ');
+      else if (name === 'SUMMARY') summary = desescapar(value).replace(/\n/g, ' ');
+      else if (name === 'DESCRIPTION') descripcion = desescapar(value).trim();
       else if (name === 'STATUS' && value.toUpperCase() === 'CANCELLED') cancelled = true;
     }
   }
