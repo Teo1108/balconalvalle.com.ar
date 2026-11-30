@@ -77,3 +77,30 @@ describe('estadiaPromedio', () => {
     expect(estadiaPromedio([], MARZO.desde, MARZO.hasta)).toBe(0);
   });
 });
+
+import { comparacionAnual } from './indicadores';
+
+describe('comparacionAnual', () => {
+  const reservas = [
+    r('2026-03-10', '2026-03-12', { noches: 2, precio: 200 }),
+    r('2025-03-01', '2025-03-04', { noches: 3, precio: 300, cabana: 'cabana2' }),
+    r('2026-03-20', '2026-03-21', { noches: 1, precio: 100, estado: 'Cancelada' }),
+  ];
+
+  it('devuelve los 12 meses con noches y facturado de cada año', () => {
+    const c = comparacionAnual(reservas, 2026);
+    expect(c).toHaveLength(12);
+    expect(c[2]).toEqual({ mes: '03', nochesActual: 2, nochesAnterior: 3, facturadoActual: 200, facturadoAnterior: 300 });
+    expect(c[0]).toEqual({ mes: '01', nochesActual: 0, nochesAnterior: 0, facturadoActual: 0, facturadoAnterior: 0 });
+  });
+
+  it('filtra por cabaña', () => {
+    expect(comparacionAnual(reservas, 2026, 'cabana1')[2]).toMatchObject({ nochesActual: 2, nochesAnterior: 0 });
+  });
+
+  it('una estadía que cruza de año reparte las noches', () => {
+    const c = comparacionAnual([r('2025-12-30', '2026-01-02', { noches: 3, precio: 300 })], 2026);
+    expect(c[0]).toMatchObject({ nochesActual: 1, facturadoActual: 100 });
+    expect(c[11]).toMatchObject({ nochesAnterior: 2, facturadoAnterior: 200 });
+  });
+});

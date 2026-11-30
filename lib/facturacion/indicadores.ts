@@ -93,3 +93,39 @@ export function estadiaPromedio(reservas: FilaReserva[], desde: string, hasta: s
   if (enRango.length === 0) return 0;
   return redondear1(enRango.reduce((s, r) => s + r.noches, 0) / enRango.length);
 }
+
+export type MesComparado = {
+  mes: string; // '01'..'12'
+  nochesActual: number;
+  nochesAnterior: number;
+  facturadoActual: number;
+  facturadoAnterior: number;
+};
+
+// Mes a mes: noches ocupadas y facturado (precio guardado por noche) del año
+// elegido contra el anterior. Una estadía que cruza de mes o de año reparte sus noches.
+export function comparacionAnual(reservas: FilaReserva[], anio: number, cabana?: CabinId): MesComparado[] {
+  const meses: MesComparado[] = Array.from({ length: 12 }, (_, i) => ({
+    mes: String(i + 1).padStart(2, '0'),
+    nochesActual: 0,
+    nochesAnterior: 0,
+    facturadoActual: 0,
+    facturadoAnterior: 0,
+  }));
+  for (const r of vigentes(reservas)) {
+    if (cabana && r.cabana !== cabana) continue;
+    const porNoche = r.noches > 0 ? r.precio / r.noches : 0;
+    for (let d = r.checkIn; d < r.checkOut; d = sumarDias(d, 1)) {
+      const a = Number(d.slice(0, 4));
+      const m = meses[Number(d.slice(5, 7)) - 1];
+      if (a === anio) {
+        m.nochesActual += 1;
+        m.facturadoActual += porNoche;
+      } else if (a === anio - 1) {
+        m.nochesAnterior += 1;
+        m.facturadoAnterior += porNoche;
+      }
+    }
+  }
+  return meses.map((m) => ({ ...m, facturadoActual: Math.round(m.facturadoActual), facturadoAnterior: Math.round(m.facturadoAnterior) }));
+}

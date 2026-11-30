@@ -1,7 +1,8 @@
 import Link from 'next/link';
 import GraficoFacturacion from '@/components/admin/grafico-facturacion';
+import GraficoComparacion from '@/components/admin/grafico-comparacion';
 import GraficoOcupacion from '@/components/admin/grafico-ocupacion';
-import { estadiaPromedio, huecos, nochesLibres, ocupacionPorMes } from '@/lib/facturacion/indicadores';
+import { comparacionAnual, estadiaPromedio, huecos, nochesLibres, ocupacionPorMes } from '@/lib/facturacion/indicadores';
 import type { CabinId } from '@/lib/disponibilidad';
 import { todayAR } from '@/lib/disponibilidad';
 import { leerPreReservas, leerRecibos, reservasParaRecibo } from '@/lib/facturacion/recibos';
@@ -49,6 +50,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
   const libres = nochesLibres(reservas, hoy);
   const listaHuecos = huecos(reservas, hoy).filter((h) => !cabana || h.cabana === cabana);
   const ddmm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
+
+  // Año a comparar: el del "hasta" del filtro.
+  const anio = Number(hasta.slice(0, 4));
+  const comparacion = comparacionAnual(reservas, anio, cabana);
+  const sumaComp = (k: 'nochesActual' | 'nochesAnterior' | 'facturadoActual' | 'facturadoAnterior') =>
+    comparacion.reduce((s, m) => s + m[k], 0);
+  const NOMBRE_MES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
   return (
     <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
@@ -133,6 +141,28 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         <div className="rounded-2xl bg-white p-4 shadow">
           <p className="mb-2 font-semibold">Ocupación por mes</p>
           <GraficoOcupacion meses={ocupacion.meses} cabanas={cabanasVistas} />
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-left text-valle-dark/70">
+                <tr>
+                  <th className="py-2 pr-3">Mes</th>
+                  {cabanasVistas.map((c) => (
+                    <th key={c} className="pr-3">{NOMBRE_CABANA[c]}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {ocupacion.meses.map((m) => (
+                  <tr key={m.mes} className="border-t">
+                    <td className="py-1 pr-3">{m.mes.slice(5, 7)}/{m.mes.slice(0, 4)}</td>
+                    {cabanasVistas.map((c) => (
+                      <td key={c} className="pr-3">{m[c]}%</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
         <div className="rounded-2xl bg-white p-4 shadow">
           <p className="mb-2 font-semibold">Huecos sueltos (1 o 2 noches entre reservas, próximos 90 días)</p>
@@ -147,6 +177,47 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
               ))}
             </ul>
           )}
+        </div>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-2xl font-bold">
+          {anio} vs {anio - 1}
+        </h2>
+        <div className="rounded-2xl bg-white p-4 shadow">
+          <p className="mb-2 font-semibold">Facturado por mes (precio de lista, aprox.)</p>
+          <GraficoComparacion meses={comparacion} anio={anio} />
+        </div>
+        <div className="overflow-x-auto rounded-2xl bg-white p-4 shadow">
+          <table className="w-full text-sm">
+            <thead className="text-left text-valle-dark/70">
+              <tr>
+                <th className="py-2 pr-3">Mes</th>
+                <th className="pr-3">Noches {anio - 1}</th>
+                <th className="pr-3">Noches {anio}</th>
+                <th className="pr-3">Facturado {anio - 1}</th>
+                <th>Facturado {anio}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {comparacion.map((m, i) => (
+                <tr key={m.mes} className="border-t">
+                  <td className="py-1 pr-3">{NOMBRE_MES[i]}</td>
+                  <td className="pr-3">{m.nochesAnterior}</td>
+                  <td className="pr-3">{m.nochesActual}</td>
+                  <td className="pr-3">{pesos(m.facturadoAnterior)}</td>
+                  <td>{pesos(m.facturadoActual)}</td>
+                </tr>
+              ))}
+              <tr className="border-t font-bold">
+                <td className="py-1 pr-3">Total</td>
+                <td className="pr-3">{sumaComp('nochesAnterior')}</td>
+                <td className="pr-3">{sumaComp('nochesActual')}</td>
+                <td className="pr-3">{pesos(sumaComp('facturadoAnterior'))}</td>
+                <td>{pesos(sumaComp('facturadoActual'))}</td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
 
