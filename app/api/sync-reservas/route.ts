@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { ejecutarSync } from '@/lib/facturacion/sync';
+import { submitIndexNow } from '@/lib/indexnow';
 
 export const dynamic = 'force-dynamic';
 
@@ -19,6 +20,8 @@ export async function POST(req: Request) {
   try {
     const resumen = await ejecutarSync();
     console.log('[sync-reservas]', resumen);
+    // De paso, avisa a Bing (IndexNow) que revise el sitio esta semana.
+    await submitIndexNow();
     return Response.json(resumen);
   } catch (err) {
     console.error('[sync-reservas] error:', err);
