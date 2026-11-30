@@ -24,3 +24,11 @@ Todo se calcula con código a partir de la tabla `Reservas calendario` (reservas
 - Ocupación cuenta noches, no días: una reserva 10→12 ocupa las noches del 10 y 11.
 - Un hueco es un tramo libre con reserva antes y después; los días libres al final del horizonte no cuentan como hueco.
 - Nada se publica ni se despliega sin pedido explícito.
+
+## Ampliación (2026-11-30): bloques B, C y D completos
+El dueño pidió todas las ideas. Se agregan, en pestañas de `/admin` (Facturación, Ocupación, Origen, Huéspedes, Gastos, Recibos; los filtros valen para todas):
+- **Origen:** Booking (feed de Booking), Despegar (feed opcional `ICAL_CABANA1_DESPEGAR`/`ICAL_CABANA2_DESPEGAR`), Ellie (evento de Google cuyo título empieza con "Reserva cabania"), Directo (resto de Google). Reservas, noches y facturado por canal.
+- **Anticipación:** días entre la creación del evento (campo `CREATED` del iCal; Booking no lo trae) y el check-in, promedio por temporada de `Tarifas`. Se guarda en el campo `Creada` de `Reservas calendario`.
+- **Pre-reservas que vencen:** tabla nueva `Pre-reservas registro`. Cada sincronización registra las pre-reservas vistas; una que desaparece pasa a `Pagada` si aparece una reserva de la misma cabaña superpuesta, si no a `Vencida`. La sincronización pasa a ser diaria (IndexNow sigue solo los lunes). El dato se acumula desde ahora.
+- **Huéspedes que vuelven:** por nombre normalizado del título de Google (aproximado; Booking no trae nombres).
+- **Gastos y ganancia:** tabla nueva `Gastos` (Fecha, Concepto, Categoría, Cabaña, Monto). Formulario en `/admin`. Ganancia = facturado realizado − gastos, y cobrado − gastos, del período.
