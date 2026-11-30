@@ -7,6 +7,8 @@ export const TABLAS = {
   appointments: 'tbl4SzJ2YhwNopydb',
   reservas: 'tbl9BNPVF1g8VlLYW',
   recibos: 'tblzSuxVT7StCboOY',
+  preReservas: 'tbls2xUYx7bsy0Zth',
+  gastos: 'tbl9zAsIjp79QFj7t',
 } as const;
 
 const LOTE = 10; // máximo de registros por escritura que acepta Airtable

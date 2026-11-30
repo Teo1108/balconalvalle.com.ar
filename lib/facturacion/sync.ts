@@ -2,6 +2,7 @@
 import type { CabinId } from '@/lib/disponibilidad';
 import { todayAR } from '@/lib/disponibilidad';
 import { actualizar, crear, listar, TABLAS } from './airtable';
+import { sincronizarPreReservas } from './datos-analisis';
 import { leerEventosCabanas, type EventoCabana, type Origen } from './eventos';
 import { noches, precioEstadia, tarifaDesdeAirtable, type Tarifa } from './tarifas';
 
@@ -139,6 +140,7 @@ export async function ejecutarSync(opciones: { historial?: boolean } = {}): Prom
   canceladas: number;
   realizadas: number;
   cabanasFallidas: CabinId[];
+  preReservas: { nuevas: number; pagadas: number; vencidas: number; omitido: boolean };
 }> {
   const [{ eventos, cabanasFallidas }, existentes, tarifas] = await Promise.all([
     leerEventosCabanas(),
@@ -151,6 +153,13 @@ export async function ejecutarSync(opciones: { historial?: boolean } = {}): Prom
   await crear(TABLAS.reservas, plan.crear.map((f) => aCampos(f, ahora)));
   await actualizar(TABLAS.reservas, plan.actualizar.map((f) => ({ id: f.id!, fields: aCampos(f, ahora) })));
 
+  // Registro de pre-reservas: usa las reservas ya actualizadas para saber si se pagaron.
+  const reservasActuales = [
+    ...existentes.map((f) => plan.actualizar.find((a) => a.id === f.id) ?? f),
+    ...plan.crear,
+  ];
+  const preReservas = await sincronizarPreReservas(reservasActuales, tarifas);
+
   const contar = (estado: EstadoReserva) => plan.actualizar.filter((f) => f.estado === estado).length;
   return {
     creadas: plan.crear.length,
@@ -158,5 +167,6 @@ export async function ejecutarSync(opciones: { historial?: boolean } = {}): Prom
     canceladas: contar('Cancelada'),
     realizadas: contar('Realizada'),
     cabanasFallidas,
+    preReservas,
   };
 }

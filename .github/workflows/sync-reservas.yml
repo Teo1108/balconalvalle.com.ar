@@ -2,7 +2,7 @@ name: Sincronizar reservas
 
 on:
   schedule:
-    - cron: '0 9 * * 1' # lunes 06:00 hora de Argentina
+    - cron: '0 9 * * *' # todos los días 06:00 hora de Argentina (registra pre-reservas)
   workflow_dispatch:
 
 jobs:

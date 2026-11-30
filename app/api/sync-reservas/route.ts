@@ -12,7 +12,7 @@ function secretoValido(recibido: string | null): boolean {
   return a.length === b.length && timingSafeEqual(a, b);
 }
 
-// Lo llama GitHub Actions cada lunes (ver .github/workflows/sync-reservas.yml).
+// Lo llama GitHub Actions todos los días (ver .github/workflows/sync-reservas.yml).
 export async function POST(req: Request) {
   if (!secretoValido(req.headers.get('x-sync-secret'))) {
     return Response.json({ error: 'No autorizado' }, { status: 401 });
@@ -22,8 +22,9 @@ export async function POST(req: Request) {
     const historial = new URL(req.url).searchParams.get('historial') === '1';
     const resumen = await ejecutarSync({ historial });
     console.log('[sync-reservas]', resumen);
-    // De paso, avisa a Bing (IndexNow) que revise el sitio esta semana.
-    await submitIndexNow();
+    // Los lunes, de paso, avisa a Bing (IndexNow) que revise el sitio.
+    const esLunes = new Date(Date.now() - 3 * 60 * 60 * 1000).getUTCDay() === 1;
+    if (esLunes) await submitIndexNow();
     return Response.json(resumen);
   } catch (err) {
     console.error('[sync-reservas] error:', err);

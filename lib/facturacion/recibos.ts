@@ -47,21 +47,32 @@ export function preReservasDesdeIcs(ics: string, cabana: CabinId): PreReserva[] 
   return parseIcsEvents(ics).map((e) => ({ eventId: e.uid, cabana, checkIn: e.start, checkOut: e.end }));
 }
 
-export async function leerPreReservas(): Promise<PreReserva[]> {
+// fallo = algún calendario de pre-reservas no respondió (no se puede saber
+// cuáles desaparecieron, así que no hay que marcar ninguna como vencida).
+export async function leerPreReservasConEstado(): Promise<{ lista: PreReserva[]; fallo: boolean }> {
+  let fallo = false;
   const porCabana = await Promise.all(
     FEEDS_PRERESERVA.map(async ([cabana, url]) => {
-      if (!url) return [];
+      if (!url) {
+        fallo = true;
+        return [];
+      }
       try {
         const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10000) });
         if (!res.ok) throw new Error(`iCal ${res.status}`);
         return preReservasDesdeIcs(await res.text(), cabana);
       } catch (err) {
-        console.error(`[admin] pre-reservas ${cabana}:`, err);
+        console.error(`[pre-reservas] ${cabana}:`, err);
+        fallo = true;
         return [];
       }
     }),
   );
-  return porCabana.flat();
+  return { lista: porCabana.flat(), fallo };
+}
+
+export async function leerPreReservas(): Promise<PreReserva[]> {
+  return (await leerPreReservasConEstado()).lista;
 }
 
 // Fuente alternativa (desactivada): Airtable, Appointments en pending_payment.
