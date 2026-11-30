@@ -52,7 +52,8 @@ function unfold(ics: string): string[] {
 
 type Range = { start: string; end: string }; // end exclusivo (día de check-out)
 
-export type IcsEvent = { uid: string; summary: string; start: string; end: string };
+// creado: fecha (Argentina) en que se creó el evento, si el calendario la informa.
+export type IcsEvent = { uid: string; summary: string; start: string; end: string; creado?: string };
 
 export function parseIcsEvents(ics: string): IcsEvent[] {
   const events: IcsEvent[] = [];
@@ -60,20 +61,21 @@ export function parseIcsEvents(ics: string): IcsEvent[] {
   let end: string | null = null;
   let uid = '';
   let summary = '';
+  let creado: string | null = null;
   let cancelled = false;
   let inEvent = false;
 
   for (const line of unfold(ics)) {
     if (line === 'BEGIN:VEVENT') {
       inEvent = true;
-      start = end = null;
+      start = end = creado = null;
       uid = summary = '';
       cancelled = false;
     } else if (line === 'END:VEVENT') {
       if (inEvent && start && !cancelled) {
         // Evento sin DTEND o que termina el mismo día: ocupa ese día.
         const e = end && end > start ? end : nextDay(start);
-        events.push({ uid, summary, start, end: e });
+        events.push(creado ? { uid, summary, start, end: e, creado } : { uid, summary, start, end: e });
       }
       inEvent = false;
     } else if (inEvent) {
@@ -84,6 +86,7 @@ export function parseIcsEvents(ics: string): IcsEvent[] {
       if (name === 'DTSTART') start = icsValueToLocalDate(value);
       else if (name === 'DTEND') end = icsValueToLocalDate(value);
       else if (name === 'UID') uid = value;
+      else if (name === 'CREATED') creado = icsValueToLocalDate(value);
       else if (name === 'SUMMARY') summary = value.replace(/\\([,;\\])/g, '$1').replace(/\\n/gi, ' ');
       else if (name === 'STATUS' && value.toUpperCase() === 'CANCELLED') cancelled = true;
     }

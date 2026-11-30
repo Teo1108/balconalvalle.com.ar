@@ -56,3 +56,21 @@ describe('deduplicar', () => {
     expect(deduplicar([ev('cabana1', 'Google', '2027-03-10', '2027-03-12'), ev('cabana1', 'Booking', '2027-03-12', '2027-03-14')])).toHaveLength(2);
   });
 });
+
+describe('fecha de creación y Despegar', () => {
+  it('lee CREATED como fecha de creación (hora de Argentina)', () => {
+    const ics = ['BEGIN:VCALENDAR', 'BEGIN:VEVENT', 'UID:x@google.com', 'SUMMARY:Ana', 'CREATED:20270201T020000Z',
+      'DTSTART;VALUE=DATE:20270310', 'DTEND;VALUE=DATE:20270312', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    expect(parseIcsEvents(ics)[0].creado).toBe('2027-01-31');
+  });
+
+  it('prioridad Google > Booking > Despegar cuando se superponen en la misma cabaña', () => {
+    const r = deduplicar([
+      ev('cabana1', 'Booking', '2027-03-10', '2027-03-12'),
+      { ...ev('cabana1', 'Booking', '2027-03-10', '2027-03-12'), origen: 'Despegar' as const, uid: 'desp' },
+      { ...ev('cabana1', 'Booking', '2027-03-20', '2027-03-22'), origen: 'Despegar' as const, uid: 'desp2' },
+    ]);
+    expect(r.map((e) => e.origen)).toEqual(['Booking', 'Despegar']);
+    expect(r[1].uid).toBe('desp2');
+  });
+});

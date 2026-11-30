@@ -18,6 +18,7 @@ export type FilaReserva = {
   noches: number;
   precio: number;
   estado: EstadoReserva;
+  creada?: string; // fecha en que se creó el evento (YYYY-MM-DD); Booking no la trae
 };
 
 function desdeEvento(e: EventoCabana, tarifas: Tarifa[], hoy: string): FilaReserva {
@@ -38,19 +39,20 @@ function desdeEvento(e: EventoCabana, tarifas: Tarifa[], hoy: string): FilaReser
     noches: noches(e.start, e.end),
     precio: total,
     estado: e.end <= hoy ? 'Realizada' : 'Futura',
+    ...(e.creado ? { creada: e.creado } : {}),
   };
 }
 
-// Booking marca igual una reserva que el calendario cerrado a futuro. Un
+// Booking y Despegar marcan igual una reserva que el calendario cerrado. Un
 // bloqueo de más de 30 noches se toma como cierre, no como reserva.
 const MAX_NOCHES_BOOKING = 30;
 const esBloqueoLargo = (e: EventoCabana) =>
-  e.origen === 'Booking' && noches(e.start, e.end) > MAX_NOCHES_BOOKING;
+  e.origen !== 'Google' && noches(e.start, e.end) > MAX_NOCHES_BOOKING;
 
 // Eventos con fecha absurda (ej. 01/01/1970, creados por errores viejos) no son estadías.
 const FECHA_MINIMA = '2000-01-01';
 
-const CAMPOS_COMPARADOS = ['cabana', 'huesped', 'checkIn', 'checkOut', 'noches', 'precio', 'estado'] as const;
+const CAMPOS_COMPARADOS = ['cabana', 'huesped', 'checkIn', 'checkOut', 'noches', 'precio', 'estado', 'creada'] as const;
 
 // Con historial: también carga las estadías ya terminadas (como Realizada).
 // Se usa una sola vez para traer el pasado de los calendarios.
@@ -103,6 +105,7 @@ export function filaDesdeAirtable(r: { id: string; fields: CamposReserva }): Fil
     noches: Number(f.Noches ?? 0),
     precio: Number(f['Precio aprox (ARS)'] ?? 0),
     estado: (f.Estado as EstadoReserva) ?? 'Futura',
+    ...(f.Creada ? { creada: String(f.Creada) } : {}),
   };
 }
 
@@ -118,6 +121,7 @@ function aCampos(f: FilaReserva, ahora: string): CamposReserva {
     'Precio aprox (ARS)': f.precio,
     Estado: f.estado,
     'Última sincronización': ahora,
+    ...(f.creada ? { Creada: f.creada } : {}),
   };
 }
 

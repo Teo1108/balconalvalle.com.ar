@@ -1,21 +1,33 @@
-// Eventos de los calendarios de cada cabaña (Google Calendar + Booking),
-// listos para la sincronización de reservas.
+// Eventos de los calendarios de cada cabaña (Google Calendar, Booking y,
+// si está configurado, Despegar), listos para la sincronización de reservas.
 import { CABINS, parseIcsEvents, type CabinId, type IcsEvent } from '@/lib/disponibilidad';
 
-export type Origen = 'Google' | 'Booking';
+export type Origen = 'Google' | 'Booking' | 'Despegar';
 export type EventoCabana = IcsEvent & { cabana: CabinId; origen: Origen };
 
 // En CABINS los feeds van en este orden: [Google, Booking].
 const ORIGEN_POR_FEED: Origen[] = ['Google', 'Booking'];
 
+// Despegar es opcional: se suma solo si está la variable de esa cabaña.
+const FEED_DESPEGAR: Record<CabinId, string | undefined> = {
+  cabana1: process.env.ICAL_CABANA1_DESPEGAR,
+  cabana2: process.env.ICAL_CABANA2_DESPEGAR,
+};
+
 const seSuperponen = (a: IcsEvent, b: IcsEvent) => a.start < b.end && b.start < a.end;
 
-// Un bloqueo de Booking que se superpone con un evento de Google de la misma
-// cabaña es la misma reserva: se queda el de Google, que trae el nombre.
+// Los calendarios se copian entre sí (Booking ↔ Despegar ↔ Google), así que la
+// misma reserva aparece varias veces. Si se superponen en la misma cabaña se
+// queda la de mayor prioridad: Google (trae el nombre) > Booking > Despegar.
+const PRIORIDAD: Record<Origen, number> = { Google: 0, Booking: 1, Despegar: 2 };
+
 export function deduplicar(eventos: EventoCabana[]): EventoCabana[] {
-  const google = eventos.filter((e) => e.origen === 'Google');
   return eventos.filter(
-    (e) => e.origen === 'Google' || !google.some((g) => g.cabana === e.cabana && seSuperponen(g, e)),
+    (e) =>
+      !eventos.some(
+        (otro) =>
+          otro !== e && otro.cabana === e.cabana && PRIORIDAD[otro.origen] < PRIORIDAD[e.origen] && seSuperponen(otro, e),
+      ),
   );
 }
 
@@ -35,9 +47,12 @@ export async function leerEventosCabanas(): Promise<{ eventos: EventoCabana[]; c
     CABINS.map(async (cabin) => {
       try {
         if (cabin.feeds.some((url) => !url)) throw new Error('Feed sin configurar');
-        const feeds = await Promise.all(cabin.feeds.map((url) => leerFeed(url!)));
-        return feeds.flatMap((ics, i) =>
-          parseIcsEvents(ics).map((e) => ({ ...e, cabana: cabin.id, origen: ORIGEN_POR_FEED[i] })),
+        const fuentes: Array<[Origen, string]> = cabin.feeds.map((url, i) => [ORIGEN_POR_FEED[i], url!]);
+        const despegar = FEED_DESPEGAR[cabin.id];
+        if (despegar) fuentes.push(['Despegar', despegar]);
+        const textos = await Promise.all(fuentes.map(([, url]) => leerFeed(url)));
+        return textos.flatMap((ics, i) =>
+          parseIcsEvents(ics).map((e) => ({ ...e, cabana: cabin.id, origen: fuentes[i][0] })),
         );
       } catch (err) {
         console.error(`[sync-reservas] ${cabin.id}:`, err);

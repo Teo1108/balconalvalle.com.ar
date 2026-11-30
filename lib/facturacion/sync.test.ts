@@ -115,3 +115,14 @@ describe('eventos con fecha inválida', () => {
     expect(r.crear).toEqual([]);
   });
 });
+
+describe('Despegar y fecha de creación', () => {
+  it('ignora bloqueos largos de Despegar como los de Booking', () => {
+    expect(planificarSync([], [evento({ origen: 'Despegar', start: '2027-04-01', end: '2027-06-01' })], HOY, T, []).crear).toEqual([]);
+  });
+
+  it('guarda la fecha de creación del evento', () => {
+    const r = planificarSync([], [{ ...evento(), creado: '2027-02-01' }], HOY, T, []);
+    expect(r.crear[0].creada).toBe('2027-02-01');
+  });
+});
