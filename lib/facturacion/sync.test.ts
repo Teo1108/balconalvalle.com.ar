@@ -108,3 +108,10 @@ describe('modo historial', () => {
     expect(planificarSync([], [evento(PASADO)], HOY, T, []).crear).toEqual([]);
   });
 });
+
+describe('eventos con fecha inválida', () => {
+  it('ignora eventos anteriores al 2000 (basura de 1970)', () => {
+    const r = planificarSync([], [evento({ start: '1969-12-31', end: '1970-01-01' })], HOY, T, [], { historial: true });
+    expect(r.crear).toEqual([]);
+  });
+});

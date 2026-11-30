@@ -47,6 +47,9 @@ const MAX_NOCHES_BOOKING = 30;
 const esBloqueoLargo = (e: EventoCabana) =>
   e.origen === 'Booking' && noches(e.start, e.end) > MAX_NOCHES_BOOKING;
 
+// Eventos con fecha absurda (ej. 01/01/1970, creados por errores viejos) no son estadías.
+const FECHA_MINIMA = '2000-01-01';
+
 const CAMPOS_COMPARADOS = ['cabana', 'huesped', 'checkIn', 'checkOut', 'noches', 'precio', 'estado'] as const;
 
 // Con historial: también carga las estadías ya terminadas (como Realizada).
@@ -61,7 +64,7 @@ export function planificarSync(
 ): { crear: FilaReserva[]; actualizar: FilaReserva[] } {
   const vigentes = new Map(
     eventos
-      .filter((e) => (opciones.historial || e.end > hoy) && !esBloqueoLargo(e))
+      .filter((e) => (opciones.historial || e.end > hoy) && !esBloqueoLargo(e) && e.start >= FECHA_MINIMA)
       .map((e) => [e.uid, desdeEvento(e, tarifas, hoy)] as const),
   );
   const porUid = new Map(existentes.map((f) => [f.uid, f] as const));
