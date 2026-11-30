@@ -6,6 +6,8 @@ import { COOKIE_SESION, sesionValida } from '@/lib/admin-auth';
 import { crear, TABLAS } from '@/lib/facturacion/airtable';
 import { leerRecibos, siguienteNumero } from '@/lib/facturacion/recibos';
 import { leerReservas } from '@/lib/facturacion/sync';
+import { CATEGORIAS_GASTO } from '@/lib/facturacion/analisis';
+import { guardarGasto } from '@/lib/facturacion/datos-analisis';
 
 async function exigirSesion() {
   if (!(await sesionValida(cookies().get(COOKIE_SESION)?.value))) redirect('/admin/login');
@@ -17,12 +19,12 @@ export async function emitirRecibo(form: FormData) {
   const recibido = Math.round(Number(form.get('recibido')));
   const fecha = String(form.get('fecha') ?? '');
   if (!uid || !Number.isFinite(recibido) || recibido <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
-    redirect('/admin?error=recibo');
+    redirect('/admin?tab=recibos&error=recibo');
   }
 
   const [reservas, recibos] = await Promise.all([leerReservas(), leerRecibos()]);
   const reserva = reservas.find((r) => r.uid === uid);
-  if (!reserva) redirect('/admin?error=reserva');
+  if (!reserva) redirect('/admin?tab=recibos&error=reserva');
 
   const numero = siguienteNumero(recibos.map((r) => r.numero));
   await crear(TABLAS.recibos, [
@@ -39,6 +41,25 @@ export async function emitirRecibo(form: FormData) {
     },
   ]);
   redirect(`/admin/recibos/${numero}`);
+}
+
+export async function agregarGasto(form: FormData) {
+  await exigirSesion();
+  const fecha = String(form.get('fecha') ?? '');
+  const concepto = String(form.get('concepto') ?? '').trim().slice(0, 200);
+  const categoria = String(form.get('categoria') ?? '');
+  const cabana = String(form.get('cabana') ?? '');
+  const monto = Math.round(Number(form.get('monto')));
+  const valido =
+    /^\d{4}-\d{2}-\d{2}$/.test(fecha) &&
+    concepto.length > 0 &&
+    (CATEGORIAS_GASTO as readonly string[]).includes(categoria) &&
+    ['cabana1', 'cabana2', 'Ambas'].includes(cabana) &&
+    Number.isFinite(monto) &&
+    monto > 0;
+  if (!valido) redirect('/admin?tab=gastos&error=gasto');
+  await guardarGasto({ fecha, concepto, categoria, cabana: cabana as 'cabana1' | 'cabana2' | 'Ambas', monto });
+  redirect('/admin?tab=gastos');
 }
 
 export async function salir() {

@@ -8,7 +8,26 @@ import { todayAR } from '@/lib/disponibilidad';
 import { leerPreReservas, leerRecibos, reservasParaRecibo } from '@/lib/facturacion/recibos';
 import { armarReporte, type Agrupacion } from '@/lib/facturacion/reporte';
 import { leerReservas, leerTarifas } from '@/lib/facturacion/sync';
-import { emitirRecibo, salir } from './acciones';
+import {
+  anticipacionPorTemporada,
+  CATEGORIAS_GASTO,
+  ganancia,
+  huespedesQueVuelven,
+  origenes,
+  resumenPreReservas,
+} from '@/lib/facturacion/analisis';
+import { leerGastos, leerRegistroPreReservas } from '@/lib/facturacion/datos-analisis';
+import { agregarGasto, emitirRecibo, salir } from './acciones';
+
+const PESTANAS = [
+  ['facturacion', 'Facturación'],
+  ['ocupacion', 'Ocupación'],
+  ['origen', 'Origen'],
+  ['huespedes', 'Huéspedes'],
+  ['gastos', 'Gastos'],
+  ['recibos', 'Recibos'],
+] as const;
+type Pestana = (typeof PESTANAS)[number][0];
 
 export const dynamic = 'force-dynamic';
 
@@ -23,7 +42,7 @@ function rangoPorDefecto(hoy: string): { desde: string; hasta: string } {
   return { desde, hasta };
 }
 
-type Params = { agrupacion?: string; desde?: string; hasta?: string; cabana?: string; error?: string };
+type Params = { tab?: string; agrupacion?: string; desde?: string; hasta?: string; cabana?: string; error?: string };
 
 export default async function AdminPage({ searchParams }: { searchParams: Params }) {
   const hoy = todayAR();
@@ -32,12 +51,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
   const desde = FECHA.test(searchParams.desde ?? '') ? searchParams.desde! : def.desde;
   const hasta = FECHA.test(searchParams.hasta ?? '') ? searchParams.hasta! : def.hasta;
   const cabana = (['cabana1', 'cabana2'] as const).find((c) => c === searchParams.cabana);
+  const tab: Pestana = PESTANAS.find(([t]) => t === searchParams.tab)?.[0] ?? 'facturacion';
 
-  const [reservas, preReservas, recibos, tarifas] = await Promise.all([
+  const [reservas, preReservas, recibos, tarifas, registroPreReservas, gastos] = await Promise.all([
     leerReservas(),
     leerPreReservas(),
     leerRecibos(),
     leerTarifas(),
+    leerRegistroPreReservas(),
+    leerGastos(),
   ]);
   const { barras, totales } = armarReporte({ reservas, preReservas, recibos, tarifas, desde, hasta, agrupacion, hoy, cabana });
 
@@ -59,20 +81,53 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
     comparacion.reduce((s, m) => s + m[k], 0);
   const NOMBRE_MES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
+  // Origen, anticipación, huéspedes, pre-reservas y gastos.
+  const canales = origenes(reservas, desde, hasta, cabana);
+  const anticipacion = anticipacionPorTemporada(reservas, tarifas, desde, hasta, cabana);
+  const vuelven = huespedesQueVuelven(reservas, cabana);
+  const registroPre = registroPreReservas.filter((p) => (!cabana || p.cabana === cabana) && p.checkIn >= desde && p.checkIn <= hasta);
+  const pre = resumenPreReservas(registroPre);
+  const gastosPeriodo = gastos
+    .filter((g) => g.fecha >= desde && g.fecha <= hasta && (!cabana || g.cabana === cabana || g.cabana === 'Ambas'))
+    .sort((a, b) => b.fecha.localeCompare(a.fecha));
+  const resultado = ganancia({ gastos, facturado: totales.realizado, cobrado: totales.cobrado, desde, hasta, cabana });
+
+  const urlTab = (t: Pestana) => {
+    const q = new URLSearchParams({ tab: t, agrupacion, desde, hasta, ...(cabana ? { cabana } : {}) });
+    return `/admin?${q.toString()}`;
+  };
+
   return (
     <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
       <header className="flex items-center justify-between">
-        <h1 className="text-3xl font-bold">Facturación</h1>
+        <h1 className="text-3xl font-bold">Administración</h1>
         <form action={salir}>
           <button className="text-sm text-valle-dark/70 underline">Salir</button>
         </form>
       </header>
 
+      <nav className="flex flex-wrap gap-2">
+        {PESTANAS.map(([t, nombre]) => (
+          <Link
+            key={t}
+            href={urlTab(t)}
+            className={`rounded-full px-4 py-2 text-sm font-semibold ${
+              tab === t ? 'bg-valle-brown text-valle-cream' : 'bg-white text-valle-dark shadow hover:bg-valle-sand/30'
+            }`}
+          >
+            {nombre}
+          </Link>
+        ))}
+      </nav>
+
       {searchParams.error && (
-        <p className="rounded-lg bg-red-100 px-4 py-2 text-red-800">No se pudo emitir el recibo: revisá el monto y la fecha.</p>
+        <p className="rounded-lg bg-red-100 px-4 py-2 text-red-800">
+          {searchParams.error === 'gasto' ? 'No se pudo guardar el gasto: revisá los datos.' : 'No se pudo emitir el recibo: revisá el monto y la fecha.'}
+        </p>
       )}
 
       <form className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 shadow">
+        <input type="hidden" name="tab" value={tab} />
         <label className="text-sm">
           Ver por
           <select name="agrupacion" defaultValue={agrupacion} className="mt-1 block rounded-lg border px-2 py-1">
@@ -100,6 +155,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         <button className="rounded-full bg-valle-brown px-5 py-2 font-semibold text-valle-cream">Ver</button>
       </form>
 
+      {tab === 'facturacion' && (
+      <>
       <section className="grid grid-cols-2 gap-4 md:grid-cols-4">
         {[
           ['Realizado', totales.realizado],
@@ -120,9 +177,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
           Montos calculados con la tabla Tarifas. Pre-reservas y noches futuras son aproximados: el huésped puede cancelar.
         </p>
       </section>
+      </>
+      )}
 
+      {tab === 'ocupacion' && (
       <section className="space-y-4">
-        <h2 className="text-2xl font-bold">Indicadores</h2>
+        <h2 className="text-2xl font-bold">Ocupación</h2>
         <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
           <div className="rounded-2xl bg-white p-4 shadow">
             <p className="text-sm text-valle-dark/70">Ocupación del período</p>
@@ -182,7 +242,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
           )}
         </div>
       </section>
+      )}
 
+      {tab === 'facturacion' && (
       <section className="space-y-4">
         <h2 className="text-2xl font-bold">
           {anio} vs {anio - 1}
@@ -223,7 +285,203 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
           </table>
         </div>
       </section>
+      )}
 
+      {tab === 'origen' && (
+      <section className="space-y-4">
+        <h2 className="text-2xl font-bold">Origen de las reservas</h2>
+        <div className="overflow-x-auto rounded-2xl bg-white p-4 shadow">
+          <table className="w-full text-sm">
+            <thead className="text-left text-valle-dark/70">
+              <tr>
+                <th className="py-2 pr-3">Canal</th>
+                <th className="pr-3">Reservas</th>
+                <th className="pr-3">Noches</th>
+                <th className="pr-3">Facturado (aprox.)</th>
+                <th>% del facturado</th>
+              </tr>
+            </thead>
+            <tbody>
+              {canales.map((c) => {
+                const total = canales.reduce((s, x) => s + x.facturado, 0);
+                return (
+                  <tr key={c.canal} className="border-t">
+                    <td className="py-1 pr-3 font-medium">{c.canal}</td>
+                    <td className="pr-3">{c.reservas}</td>
+                    <td className="pr-3">{c.noches}</td>
+                    <td className="pr-3">{pesos(c.facturado)}</td>
+                    <td>{total ? Math.round((c.facturado / total) * 1000) / 10 : 0}%</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className="mt-2 text-xs text-valle-dark/60">
+            Ellie = eventos de Google que empiezan con &quot;Reserva cabania&quot;. Despegar se cuenta cuando está configurado su calendario.
+          </p>
+        </div>
+
+        <h3 className="text-xl font-bold">Anticipación por temporada</h3>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          {anticipacion.map((a) => (
+            <div key={a.temporada} className="rounded-2xl bg-white p-4 shadow">
+              <p className="text-sm text-valle-dark/70">Temporada {a.temporada.toLowerCase()} · {a.reservas} reservas</p>
+              <p className="text-2xl font-bold">{a.reservas ? `${a.diasPromedio} días antes` : '—'}</p>
+            </div>
+          ))}
+        </div>
+        <p className="text-xs text-valle-dark/60">Solo reservas con fecha de creación (Google). Booking no la informa.</p>
+
+        <h3 className="text-xl font-bold">Pre-reservas</h3>
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          <div className="rounded-2xl bg-white p-4 shadow">
+            <p className="text-sm text-valle-dark/70">Pagaron la seña</p>
+            <p className="text-2xl font-bold">{pre.pagadas}</p>
+          </div>
+          <div className="rounded-2xl bg-white p-4 shadow">
+            <p className="text-sm text-valle-dark/70">Vencieron sin pagar</p>
+            <p className="text-2xl font-bold">{pre.vencidas}</p>
+          </div>
+          <div className="rounded-2xl bg-white p-4 shadow">
+            <p className="text-sm text-valle-dark/70">Valor de las vencidas</p>
+            <p className="text-2xl font-bold">{pesos(pre.valorVencidas)}</p>
+          </div>
+          <div className="rounded-2xl bg-white p-4 shadow">
+            <p className="text-sm text-valle-dark/70">Tasa de pago de seña</p>
+            <p className="text-2xl font-bold">{pre.pagadas + pre.vencidas ? `${pre.tasaPago}%` : '—'}</p>
+          </div>
+        </div>
+        <p className="text-xs text-valle-dark/60">Se registran desde el 30/11/2026, una vez por día. Pendientes ahora: {pre.pendientes}.</p>
+      </section>
+      )}
+
+      {tab === 'huespedes' && (
+      <section className="space-y-4">
+        <h2 className="text-2xl font-bold">Huéspedes que vuelven</h2>
+        <div className="rounded-2xl bg-white p-4 shadow">
+          {vuelven.length === 0 ? (
+            <p className="text-sm text-valle-dark/60">Todavía no hay huéspedes con más de una estadía.</p>
+          ) : (
+            <table className="w-full text-sm">
+              <thead className="text-left text-valle-dark/70">
+                <tr>
+                  <th className="py-2 pr-3">Huésped</th>
+                  <th className="pr-3">Estadías</th>
+                  <th>Última</th>
+                </tr>
+              </thead>
+              <tbody>
+                {vuelven.map((h) => (
+                  <tr key={h.nombre} className="border-t">
+                    <td className="py-1 pr-3 capitalize">{h.nombre}</td>
+                    <td className="pr-3">{h.estadias}</td>
+                    <td>{h.ultima}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+          <p className="mt-2 text-xs text-valle-dark/60">
+            Se reconoce por el nombre del evento de Google (aproximado). Las reservas de Booking no traen nombre.
+          </p>
+        </div>
+      </section>
+      )}
+
+      {tab === 'gastos' && (
+      <section className="space-y-4">
+        <h2 className="text-2xl font-bold">Gastos y ganancia</h2>
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          <div className="rounded-2xl bg-white p-4 shadow">
+            <p className="text-sm text-valle-dark/70">Gastos del período</p>
+            <p className="text-2xl font-bold">{pesos(resultado.gastos)}</p>
+          </div>
+          <div className="rounded-2xl bg-white p-4 shadow">
+            <p className="text-sm text-valle-dark/70">Ganancia sobre realizado (aprox.)</p>
+            <p className="text-2xl font-bold">{pesos(resultado.gananciaFacturado)}</p>
+          </div>
+          <div className="rounded-2xl bg-white p-4 shadow">
+            <p className="text-sm text-valle-dark/70">Ganancia sobre cobrado</p>
+            <p className="text-2xl font-bold">{pesos(resultado.gananciaCobrado)}</p>
+          </div>
+          <div className="rounded-2xl bg-white p-4 shadow">
+            <p className="text-sm text-valle-dark/70">Por categoría</p>
+            <ul className="text-sm">
+              {Object.entries(resultado.porCategoria).map(([cat, monto]) => (
+                <li key={cat}>{cat}: {pesos(Math.round(monto))}</li>
+              ))}
+              {Object.keys(resultado.porCategoria).length === 0 && <li className="text-valle-dark/60">Sin gastos</li>}
+            </ul>
+          </div>
+        </div>
+
+        <form action={agregarGasto} className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 shadow">
+          <label className="text-sm">
+            Fecha
+            <input type="date" name="fecha" required defaultValue={hoy} className="mt-1 block rounded-lg border px-2 py-1" />
+          </label>
+          <label className="text-sm">
+            Concepto
+            <input name="concepto" required placeholder="Ej: limpieza semanal" className="mt-1 block rounded-lg border px-2 py-1" />
+          </label>
+          <label className="text-sm">
+            Categoría
+            <select name="categoria" className="mt-1 block rounded-lg border px-2 py-1">
+              {CATEGORIAS_GASTO.map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm">
+            Cabaña
+            <select name="cabana" className="mt-1 block rounded-lg border px-2 py-1">
+              <option value="Ambas">Ambas</option>
+              <option value="cabana1">Cabaña 1</option>
+              <option value="cabana2">Cabaña 2</option>
+            </select>
+          </label>
+          <label className="text-sm">
+            Monto
+            <input name="monto" type="number" min="1" required className="mt-1 block w-32 rounded-lg border px-2 py-1" />
+          </label>
+          <button className="rounded-full bg-valle-brown px-5 py-2 font-semibold text-valle-cream">Agregar gasto</button>
+        </form>
+
+        <div className="overflow-x-auto rounded-2xl bg-white p-4 shadow">
+          <table className="w-full text-sm">
+            <thead className="text-left text-valle-dark/70">
+              <tr>
+                <th className="py-2 pr-3">Fecha</th>
+                <th className="pr-3">Concepto</th>
+                <th className="pr-3">Categoría</th>
+                <th className="pr-3">Cabaña</th>
+                <th>Monto</th>
+              </tr>
+            </thead>
+            <tbody>
+              {gastosPeriodo.map((g) => (
+                <tr key={g.id} className="border-t">
+                  <td className="py-1 pr-3">{g.fecha}</td>
+                  <td className="pr-3">{g.concepto}</td>
+                  <td className="pr-3">{g.categoria}</td>
+                  <td className="pr-3">{g.cabana === 'Ambas' ? 'Ambas' : NOMBRE_CABANA[g.cabana]}</td>
+                  <td>{pesos(g.monto)}</td>
+                </tr>
+              ))}
+              {gastosPeriodo.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="py-6 text-center text-valle-dark/60">No hay gastos en este período.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+          <p className="mt-2 text-xs text-valle-dark/60">Con filtro de cabaña, los gastos de &quot;Ambas&quot; se cuentan a la mitad.</p>
+        </div>
+      </section>
+      )}
+
+      {tab === 'recibos' && (
+      <>
       <section className="rounded-2xl bg-white p-4 shadow">
         <h2 className="mb-4 text-xl font-bold">Reservas para cobrar</h2>
         <div className="overflow-x-auto">
@@ -277,6 +535,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
             ))}
           </ul>
         </section>
+      )}
+      </>
       )}
     </main>
   );

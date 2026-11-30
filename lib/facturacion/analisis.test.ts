@@ -105,7 +105,7 @@ describe('pre-reservas', () => {
 
   it('registra una pre-reserva nueva como Pendiente con precio', () => {
     const plan = planificarPreReservas([], [{ eventId: 'p1', cabana: 'cabana1', checkIn: '2027-03-10', checkOut: '2027-03-12' }], [], T);
-    expect(plan.crear).toEqual([pre({ id: undefined })].map(({ id, ...x }) => x));
+    expect(plan.crear).toEqual([{ uid: 'p1', cabana: 'cabana1', checkIn: '2027-03-10', checkOut: '2027-03-12', precio: 159800, estado: 'Pendiente' }]);
   });
 
   it('si desaparece y hay reserva superpuesta en la misma cabaña: Pagada', () => {
