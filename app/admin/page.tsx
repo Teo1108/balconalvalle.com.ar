@@ -1,5 +1,7 @@
 import Link from 'next/link';
 import GraficoFacturacion from '@/components/admin/grafico-facturacion';
+import GraficoOcupacion from '@/components/admin/grafico-ocupacion';
+import { estadiaPromedio, huecos, nochesLibres, ocupacionPorMes } from '@/lib/facturacion/indicadores';
 import type { CabinId } from '@/lib/disponibilidad';
 import { todayAR } from '@/lib/disponibilidad';
 import { leerPreReservas, leerRecibos, reservasParaRecibo } from '@/lib/facturacion/recibos';
@@ -40,6 +42,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
 
   const proximas = reservasParaRecibo(reservas, recibos, hoy).filter((r) => !cabana || r.cabana === cabana);
   const recibidoPorReserva = (uid: string) => recibos.filter((r) => r.reservaUid === uid).reduce((s, r) => s + r.recibido, 0);
+
+  const cabanasVistas: CabinId[] = cabana ? [cabana] : ['cabana1', 'cabana2'];
+  const ocupacion = ocupacionPorMes({ reservas, desde, hasta, cabana });
+  const estadia = estadiaPromedio(reservas, desde, hasta, cabana);
+  const libres = nochesLibres(reservas, hoy);
+  const listaHuecos = huecos(reservas, hoy).filter((h) => !cabana || h.cabana === cabana);
+  const ddmm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
 
   return (
     <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
@@ -101,6 +110,44 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         <p className="mt-2 text-xs text-valle-dark/60">
           Montos calculados con la tabla Tarifas. Pre-reservas y noches futuras son aproximados: el huésped puede cancelar.
         </p>
+      </section>
+
+      <section className="space-y-4">
+        <h2 className="text-2xl font-bold">Indicadores</h2>
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+          <div className="rounded-2xl bg-white p-4 shadow">
+            <p className="text-sm text-valle-dark/70">Ocupación del período</p>
+            <p className="text-2xl font-bold">{ocupacion.total}%</p>
+          </div>
+          <div className="rounded-2xl bg-white p-4 shadow">
+            <p className="text-sm text-valle-dark/70">Estadía promedio</p>
+            <p className="text-2xl font-bold">{estadia} noches</p>
+          </div>
+          {cabanasVistas.map((c) => (
+            <div key={c} className="rounded-2xl bg-white p-4 shadow">
+              <p className="text-sm text-valle-dark/70">Noches libres próximos 30 días · {NOMBRE_CABANA[c]}</p>
+              <p className="text-2xl font-bold">{libres[c].length}</p>
+            </div>
+          ))}
+        </div>
+        <div className="rounded-2xl bg-white p-4 shadow">
+          <p className="mb-2 font-semibold">Ocupación por mes</p>
+          <GraficoOcupacion meses={ocupacion.meses} cabanas={cabanasVistas} />
+        </div>
+        <div className="rounded-2xl bg-white p-4 shadow">
+          <p className="mb-2 font-semibold">Huecos sueltos (1 o 2 noches entre reservas, próximos 90 días)</p>
+          {listaHuecos.length === 0 ? (
+            <p className="text-sm text-valle-dark/60">No hay huecos sueltos.</p>
+          ) : (
+            <ul className="space-y-1 text-sm">
+              {listaHuecos.map((h) => (
+                <li key={`${h.cabana}-${h.desde}`}>
+                  {NOMBRE_CABANA[h.cabana]} · {ddmm(h.desde)} → {ddmm(h.hasta)} · {h.noches} {h.noches === 1 ? 'noche' : 'noches'}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </section>
 
       <section className="rounded-2xl bg-white p-4 shadow">
