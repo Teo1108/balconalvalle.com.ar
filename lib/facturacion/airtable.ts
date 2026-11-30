@@ -17,7 +17,9 @@ function headers(): HeadersInit {
   return { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' };
 }
 
-async function pedir(url: string, init?: RequestInit): Promise<any> {
+type RespuestaAirtable = { records: Array<{ id: string; fields: never }>; offset?: string };
+
+async function pedir(url: string, init?: RequestInit): Promise<RespuestaAirtable> {
   const res = await fetch(url, { ...init, headers: headers(), cache: 'no-store' });
   if (!res.ok) throw new Error(`Airtable ${res.status}: ${await res.text()}`);
   return res.json();
