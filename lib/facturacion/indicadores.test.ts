@@ -104,3 +104,23 @@ describe('comparacionAnual', () => {
     expect(c[11]).toMatchObject({ nochesAnterior: 2, facturadoAnterior: 200 });
   });
 });
+
+describe('ocupación según el filtro', () => {
+  const reservas = [r('2027-03-10', '2027-03-13')]; // noches 10, 11, 12
+
+  it('7 días filtrados: % sobre esos 7 días', () => {
+    const o = ocupacionPorMes({ reservas, desde: '2027-03-08', hasta: '2027-03-14', cabana: 'cabana1' });
+    expect(o.total).toBe(42.9); // 3/7
+  });
+
+  it('agrupado por día: 100% en las noches ocupadas', () => {
+    const o = ocupacionPorMes({ reservas, desde: '2027-03-09', hasta: '2027-03-11', agrupacion: 'dia' });
+    expect(o.meses.map((m) => [m.mes, m.cabana1])).toEqual([['2027-03-09', 0], ['2027-03-10', 100], ['2027-03-11', 100]]);
+  });
+
+  it('agrupado por semana: semanas de lunes, solo días dentro del filtro', () => {
+    // 2027-03-08 es lunes. Filtro 08→16: semana 08 (7 días, 3 ocupados) y semana 15 (2 días, 0).
+    const o = ocupacionPorMes({ reservas, desde: '2027-03-08', hasta: '2027-03-16', agrupacion: 'semana' });
+    expect(o.meses.map((m) => [m.mes, m.cabana1])).toEqual([['2027-03-08', 42.9], ['2027-03-15', 0]]);
+  });
+});

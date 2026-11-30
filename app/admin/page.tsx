@@ -45,7 +45,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
   const recibidoPorReserva = (uid: string) => recibos.filter((r) => r.reservaUid === uid).reduce((s, r) => s + r.recibido, 0);
 
   const cabanasVistas: CabinId[] = cabana ? [cabana] : ['cabana1', 'cabana2'];
-  const ocupacion = ocupacionPorMes({ reservas, desde, hasta, cabana });
+  const ocupacion = ocupacionPorMes({ reservas, desde, hasta, cabana, agrupacion });
+  const nombreAgrupacion = agrupacion === 'dia' ? 'día' : agrupacion;
   const estadia = estadiaPromedio(reservas, desde, hasta, cabana);
   const libres = nochesLibres(reservas, hoy);
   const listaHuecos = huecos(reservas, hoy).filter((h) => !cabana || h.cabana === cabana);
@@ -139,13 +140,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
           ))}
         </div>
         <div className="rounded-2xl bg-white p-4 shadow">
-          <p className="mb-2 font-semibold">Ocupación por mes</p>
+          <p className="mb-2 font-semibold">Ocupación por {nombreAgrupacion} (solo los días filtrados)</p>
           <GraficoOcupacion meses={ocupacion.meses} cabanas={cabanasVistas} />
           <div className="mt-4 overflow-x-auto">
             <table className="w-full text-sm">
               <thead className="text-left text-valle-dark/70">
                 <tr>
-                  <th className="py-2 pr-3">Mes</th>
+                  <th className="py-2 pr-3">{agrupacion === 'semana' ? 'Semana del' : agrupacion === 'dia' ? 'Día' : 'Mes'}</th>
                   {cabanasVistas.map((c) => (
                     <th key={c} className="pr-3">{NOMBRE_CABANA[c]}</th>
                   ))}
@@ -154,7 +155,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
               <tbody>
                 {ocupacion.meses.map((m) => (
                   <tr key={m.mes} className="border-t">
-                    <td className="py-1 pr-3">{m.mes.slice(5, 7)}/{m.mes.slice(0, 4)}</td>
+                    <td className="py-1 pr-3">
+                      {agrupacion === 'mes' ? `${m.mes.slice(5, 7)}/${m.mes.slice(0, 4)}` : ddmm(m.mes)}
+                    </td>
                     {cabanasVistas.map((c) => (
                       <td key={c} className="pr-3">{m[c]}%</td>
                     ))}

@@ -32,7 +32,7 @@ function sumarDias(fecha: string, dias: number): string {
   return new Date(Date.parse(`${fecha}T00:00:00Z`) + dias * DIA_MS).toISOString().slice(0, 10);
 }
 
-function claveDe(fecha: string, agrupacion: Agrupacion): string {
+export function claveDe(fecha: string, agrupacion: Agrupacion): string {
   if (agrupacion === 'mes') return fecha.slice(0, 7);
   if (agrupacion === 'dia') return fecha;
   const diaSemana = new Date(`${fecha}T00:00:00Z`).getUTCDay(); // 0 = domingo

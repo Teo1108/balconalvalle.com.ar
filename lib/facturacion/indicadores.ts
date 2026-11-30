@@ -1,6 +1,7 @@
 // Indicadores de ocupación a partir de las reservas sincronizadas.
 // Se cuentan noches: una reserva 10→12 ocupa las noches del 10 y del 11.
 import type { CabinId } from '@/lib/disponibilidad';
+import { claveDe, type Agrupacion } from './reporte';
 import type { FilaReserva } from './sync';
 
 const CABANAS: CabinId[] = ['cabana1', 'cabana2'];
@@ -31,11 +32,15 @@ export function ocupacionPorMes(p: {
   desde: string;
   hasta: string;
   cabana?: CabinId;
+  agrupacion?: Agrupacion; // día, semana o mes (por defecto mes), como el filtro de /admin
 }): { meses: Array<{ mes: string; cabana1: number; cabana2: number }>; total: number } {
   const ocupadas = nochesOcupadas(p.reservas);
   const consideradas = p.cabana ? [p.cabana] : CABANAS;
   const porMes = new Map<string, string[]>();
-  for (const d of fechasEntre(p.desde, p.hasta)) porMes.set(d.slice(0, 7), [...(porMes.get(d.slice(0, 7)) ?? []), d]);
+  for (const d of fechasEntre(p.desde, p.hasta)) {
+    const clave = claveDe(d, p.agrupacion ?? 'mes');
+    porMes.set(clave, [...(porMes.get(clave) ?? []), d]);
+  }
 
   let ocupadasTotal = 0;
   let disponiblesTotal = 0;
