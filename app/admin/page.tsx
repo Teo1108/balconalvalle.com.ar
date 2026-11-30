@@ -1,5 +1,6 @@
 import Link from 'next/link';
 import AdminNavbar from '@/components/admin/admin-navbar';
+import CalendarioAdmin from '@/components/admin/calendario-admin';
 import GraficoFacturacion from '@/components/admin/grafico-facturacion';
 import GraficoComparacion from '@/components/admin/grafico-comparacion';
 import GraficoOcupacion from '@/components/admin/grafico-ocupacion';
@@ -22,6 +23,7 @@ import { agregarGasto, emitirRecibo, salir } from './acciones';
 
 const PESTANAS = [
   ['facturacion', 'Facturación'],
+  ['calendario', 'Calendario'],
   ['ocupacion', 'Ocupación'],
   ['origen', 'Origen'],
   ['huespedes', 'Huéspedes'],
@@ -43,7 +45,7 @@ function rangoPorDefecto(hoy: string): { desde: string; hasta: string } {
   return { desde, hasta };
 }
 
-type Params = { tab?: string; agrupacion?: string; desde?: string; hasta?: string; cabana?: string; error?: string };
+type Params = { tab?: string; mes?: string; agrupacion?: string; desde?: string; hasta?: string; cabana?: string; error?: string };
 
 export default async function AdminPage({ searchParams }: { searchParams: Params }) {
   const hoy = todayAR();
@@ -53,6 +55,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
   const hasta = FECHA.test(searchParams.hasta ?? '') ? searchParams.hasta! : def.hasta;
   const cabana = (['cabana1', 'cabana2'] as const).find((c) => c === searchParams.cabana);
   const tab: Pestana = PESTANAS.find(([t]) => t === searchParams.tab)?.[0] ?? 'facturacion';
+  const mesParam = searchParams.mes?.match(/^(\d{4})-(\d{2})$/);
+  const mesCalendario =
+    mesParam && +mesParam[2] >= 1 && +mesParam[2] <= 12
+      ? { year: +mesParam[1], month: +mesParam[2] }
+      : { year: +hoy.slice(0, 4), month: +hoy.slice(5, 7) };
 
   const [reservas, preReservas, recibos, tarifas, registroPreReservas, gastos] = await Promise.all([
     leerReservas(),
@@ -116,6 +123,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         </p>
       )}
 
+      {tab === 'calendario' && (
+        <CalendarioAdmin
+          mes={mesCalendario}
+          hoy={hoy}
+          reservas={reservas}
+          urlMes={(m) => `/admin?tab=calendario&mes=${m}`}
+        />
+      )}
+
+      {tab !== 'calendario' && (
       <form className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 shadow">
         <input type="hidden" name="tab" value={tab} />
         <label className="text-sm">
@@ -144,6 +161,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         </label>
         <button className="rounded-full bg-valle-brown px-5 py-2 font-semibold text-valle-cream">Ver</button>
       </form>
+      )}
 
       {tab === 'facturacion' && (
       <>

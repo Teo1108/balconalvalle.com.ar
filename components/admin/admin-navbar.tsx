@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import {
   BarChart3,
   BedDouble,
+  CalendarDays,
   ChevronDown,
   Compass,
   LogOut,
@@ -34,6 +35,7 @@ const GRUPOS: Array<{ id: string; label: string; items: Item[] }> = [
     id: 'analisis',
     label: 'Análisis',
     items: [
+      { id: 'calendario', descripcion: 'Noches libres y ocupadas, con el huésped', icono: CalendarDays },
       { id: 'ocupacion', descripcion: 'Ocupación %, noches libres y huecos', icono: BedDouble },
       { id: 'origen', descripcion: 'Canales, anticipación y pre-reservas', icono: Compass },
       { id: 'huespedes', descripcion: 'Huéspedes que vuelven', icono: Users },
@@ -183,7 +185,7 @@ export default function AdminNavbar({
                   animate={{ opacity: 1, x: 0 }}
                   exit={{ opacity: 0, x: -12 }}
                   transition={{ duration: 0.16 }}
-                  className="grid grid-cols-3 gap-1"
+                  className="grid grid-cols-2 gap-1 lg:grid-cols-4"
                 >
                   {grupo.items.map((i) => (
                     <ItemLink key={i.id} item={i} onClick={() => setAbierto(null)} />
