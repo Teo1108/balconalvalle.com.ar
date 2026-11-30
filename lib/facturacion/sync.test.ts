@@ -126,3 +126,10 @@ describe('Despegar y fecha de creación', () => {
     expect(r.crear[0].creada).toBe('2027-02-01');
   });
 });
+
+describe('eventos que no son estadías', () => {
+  it('ignora los eventos que empiezan con "Reunion" o "Reunión"', () => {
+    const r = planificarSync([], [evento({ summary: 'Reunion(teo teo@gmail.com)' }), evento({ uid: 'u2', summary: 'Reunión con proveedor' })], HOY, T, []);
+    expect(r.crear).toEqual([]);
+  });
+});

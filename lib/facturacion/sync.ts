@@ -52,6 +52,8 @@ const esBloqueoLargo = (e: EventoCabana) =>
 
 // Eventos con fecha absurda (ej. 01/01/1970, creados por errores viejos) no son estadías.
 const FECHA_MINIMA = '2000-01-01';
+// Reuniones anotadas en el calendario de la cabaña tampoco son estadías.
+const esReunion = (e: EventoCabana) => /^reuni[oó]n/i.test(e.summary.trim());
 
 const CAMPOS_COMPARADOS = ['cabana', 'huesped', 'checkIn', 'checkOut', 'noches', 'precio', 'estado', 'creada'] as const;
 
@@ -67,7 +69,7 @@ export function planificarSync(
 ): { crear: FilaReserva[]; actualizar: FilaReserva[] } {
   const vigentes = new Map(
     eventos
-      .filter((e) => (opciones.historial || e.end > hoy) && !esBloqueoLargo(e) && e.start >= FECHA_MINIMA)
+      .filter((e) => (opciones.historial || e.end > hoy) && !esBloqueoLargo(e) && e.start >= FECHA_MINIMA && !esReunion(e))
       .map((e) => [e.uid, desdeEvento(e, tarifas, hoy)] as const),
   );
   const porUid = new Map(existentes.map((f) => [f.uid, f] as const));
