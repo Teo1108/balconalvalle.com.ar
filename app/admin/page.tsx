@@ -128,7 +128,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
 
       {tab === 'resumen' && (
         <ResumenMesVista
-          s={resumenDelMes({ hoy, tarifas, reservas, preReservas, recibos, registroPreReservas, gastos })}
+          s={resumenDelMes({ hoy, tarifas, reservas, preReservas, recibos, registroPreReservas, gastos }, searchParams.mes)}
           hoy={hoy}
         />
       )}

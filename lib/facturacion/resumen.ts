@@ -21,6 +21,7 @@ export type ResumenMes = {
   mes: string; // YYYY-MM
   desde: string;
   hasta: string;
+  esMesActual: boolean;
   totales: Totales;
   totalMes: number; // realizado + aprox.
   totalMesAnterior: number;
@@ -46,10 +47,14 @@ function limitesMes(anio: number, mes: number): { desde: string; hasta: string }
 
 const quien = (r: FilaReserva) => r.huesped || `Reserva de ${r.origen}`;
 
-export function resumenDelMes(d: DatosResumen): ResumenMes {
-  const anio = Number(d.hoy.slice(0, 4));
-  const mes = Number(d.hoy.slice(5, 7));
+// `mesElegido` (YYYY-MM) permite ver otro mes; sin él, o si es inválido, el mes en curso.
+export function resumenDelMes(d: DatosResumen, mesElegido?: string): ResumenMes {
+  const m = mesElegido?.match(/^(\d{4})-(\d{2})$/);
+  const valido = m && +m[2] >= 1 && +m[2] <= 12;
+  const anio = valido ? +m[1] : Number(d.hoy.slice(0, 4));
+  const mes = valido ? +m[2] : Number(d.hoy.slice(5, 7));
   const { desde, hasta } = limitesMes(anio, mes);
+  const esMesActual = d.hoy >= desde && d.hoy <= hasta;
   const anterior = limitesMes(mes === 1 ? anio - 1 : anio, mes === 1 ? 12 : mes - 1);
 
   const reporte = (p: { desde: string; hasta: string; agrupacion?: 'dia' | 'mes'; cabana?: CabinId }) =>
@@ -73,15 +78,20 @@ export function resumenDelMes(d: DatosResumen): ResumenMes {
       noches[r.cabana][dia] = quien(r);
     }
   }
-  const restantes = fechasEntre(d.hoy, hasta);
+  const restantes = fechasEntre(d.hoy > desde ? d.hoy : desde, hasta);
+  // Mes en curso: los próximos 5 ingresos desde hoy. Otro mes: los ingresos de ese mes.
+  const ingresos = esMesActual
+    ? vigentes.filter((r) => r.checkIn >= d.hoy)
+    : vigentes.filter((r) => r.checkIn >= desde && r.checkIn <= hasta);
 
   const resultado = ganancia({ gastos: d.gastos, facturado: totales.realizado, cobrado: totales.cobrado, desde, hasta });
   const pre = resumenPreReservas(d.registroPreReservas.filter((p) => p.checkIn >= desde && p.checkIn <= hasta));
 
   return {
-    mes: d.hoy.slice(0, 7),
+    mes: desde.slice(0, 7),
     desde,
     hasta,
+    esMesActual,
     totales,
     totalMes,
     totalMesAnterior,
@@ -100,10 +110,9 @@ export function resumenDelMes(d: DatosResumen): ResumenMes {
       cabana2: restantes.filter((x) => !ocupadas.cabana2.has(x)).length,
     },
     noches,
-    proximos: vigentes
-      .filter((r) => r.checkIn >= d.hoy)
+    proximos: ingresos
       .sort((a, b) => a.checkIn.localeCompare(b.checkIn))
-      .slice(0, 5)
+      .slice(0, esMesActual ? 5 : 8)
       .map((r) => ({ cabana: r.cabana, huesped: quien(r), checkIn: r.checkIn, checkOut: r.checkOut, noches: r.noches })),
     gastos: resultado.gastos,
     ganancia: resultado.gananciaFacturado,

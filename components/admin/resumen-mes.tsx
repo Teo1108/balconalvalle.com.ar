@@ -1,5 +1,6 @@
 // Portada de /admin: el mes en curso de un vistazo.
 import Link from 'next/link';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { CabinId } from '@/lib/disponibilidad';
 import { fechasEntre } from '@/lib/facturacion/indicadores';
 import type { ResumenMes } from '@/lib/facturacion/resumen';
@@ -53,15 +54,31 @@ function Calendario({ cabana, s, hoy }: { cabana: CabinId; s: ResumenMes; hoy: s
   );
 }
 
+function mover(mes: string, delta: number): string {
+  const i = Number(mes.slice(0, 4)) * 12 + Number(mes.slice(5)) - 1 + delta;
+  return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
+}
+
 export default function ResumenMesVista({ s, hoy }: { s: ResumenMes; hoy: string }) {
   const nombreMes = `${MESES[Number(s.mes.slice(5)) - 1]} ${s.mes.slice(0, 4)}`;
+  const url = (m: string) => `/admin?tab=resumen&mes=${m}`;
+  const flecha = 'inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-valle-dark shadow-sm ring-1 ring-valle-sand/40 hover:bg-valle-sand/30';
   const variacion =
     s.variacion === null ? 'Sin datos del mes anterior' : `${s.variacion >= 0 ? '+' : ''}${s.variacion}% vs. mes anterior`;
   const barras = s.porCabana.map((c) => ({ nombre: NOMBRE[c.cabana], realizado: c.realizado, aprox: c.aprox, cobrado: c.cobrado }));
 
   return (
     <section className="space-y-4">
-      <h2 className="text-2xl font-bold text-valle-dark">Resumen de {nombreMes}</h2>
+      <div className="flex flex-wrap items-center justify-center gap-4">
+        <Link href={url(mover(s.mes, -1))} className={flecha} aria-label="Mes anterior"><ChevronLeft size={20} /></Link>
+        <h2 className="min-w-[14rem] text-center text-2xl font-bold text-valle-dark">Resumen de {nombreMes}</h2>
+        <Link href={url(mover(s.mes, 1))} className={flecha} aria-label="Mes siguiente"><ChevronRight size={20} /></Link>
+        {!s.esMesActual && (
+          <Link href="/admin?tab=resumen" className="rounded-full bg-valle-brown px-4 py-2 text-sm font-semibold text-valle-cream">
+            Volver al mes actual
+          </Link>
+        )}
+      </div>
 
       <div className="grid gap-4 md:grid-cols-3">
         <div className={tarjeta}>
@@ -95,7 +112,7 @@ export default function ResumenMesVista({ s, hoy }: { s: ResumenMes; hoy: string
         </div>
 
         <div className={tarjeta}>
-          <p className={titulo}>Próximos ingresos</p>
+          <p className={titulo}>{s.esMesActual ? 'Próximos ingresos' : 'Ingresos del mes'}</p>
           <ul className="mt-3 space-y-3">
             {s.proximos.map((p) => (
               <li key={`${p.cabana}${p.checkIn}`} className="flex items-center gap-3">
@@ -110,7 +127,7 @@ export default function ResumenMesVista({ s, hoy }: { s: ResumenMes; hoy: string
                 </div>
               </li>
             ))}
-            {s.proximos.length === 0 && <li className="text-sm text-valle-dark/60">No hay ingresos próximos.</li>}
+            {s.proximos.length === 0 && <li className="text-sm text-valle-dark/60">No hay ingresos.</li>}
           </ul>
         </div>
       </div>
