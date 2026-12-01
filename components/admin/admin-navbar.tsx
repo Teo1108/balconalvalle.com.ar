@@ -9,6 +9,7 @@ import {
   CalendarDays,
   ChevronDown,
   Compass,
+  LayoutDashboard,
   LogOut,
   Menu,
   Receipt,
@@ -66,6 +67,7 @@ export default function AdminNavbar({
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const porId = new Map(pestanas.map((p) => [p.id, p]));
   const nombreActiva = porId.get(activa)?.label ?? '';
+  const resumen = porId.get('resumen');
 
   useEffect(() => {
     const esc = (e: KeyboardEvent) => e.key === 'Escape' && (setAbierto(null), setMovil(false));
@@ -118,6 +120,23 @@ export default function AdminNavbar({
 
         {/* Escritorio */}
         <div className={`hidden items-center gap-1 rounded-xl bg-black/20 p-1 md:flex ${SOMBRA_CANAL}`}>
+          {resumen && (
+            <Link
+              href={resumen.href}
+              onMouseEnter={() => setAbierto(null)}
+              className="relative flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-medium text-valle-cream/85 transition-colors hover:text-valle-cream"
+            >
+              {!abierto && activa === 'resumen' && (
+                <motion.span
+                  layoutId="admin-pestana"
+                  className="absolute inset-0 rounded-lg bg-valle-cream/10"
+                  transition={{ type: 'spring', bounce: 0.2, duration: 0.4 }}
+                />
+              )}
+              <LayoutDashboard size={14} className="relative" />
+              <span className="relative">{resumen.label}</span>
+            </Link>
+          )}
           {GRUPOS.map((g) => {
             const contieneActiva = g.items.some((i) => i.id === activa);
             return (
@@ -208,6 +227,15 @@ export default function AdminNavbar({
             className="overflow-hidden md:hidden"
           >
             <div className="space-y-1 border-t border-black/40 px-3 pb-4 pt-2">
+              {resumen && (
+                <Link
+                  href={resumen.href}
+                  onClick={() => setMovil(false)}
+                  className={`flex items-center gap-2 rounded-xl px-3 py-3 font-semibold text-valle-cream ${activa === 'resumen' ? 'bg-valle-cream/10' : 'bg-black/15'} ${SOMBRA_CANAL}`}
+                >
+                  <LayoutDashboard size={18} /> {resumen.label}
+                </Link>
+              )}
               {GRUPOS.map((g) => (
                 <div key={g.id} className={`rounded-xl bg-black/15 ${SOMBRA_CANAL}`}>
                   <button

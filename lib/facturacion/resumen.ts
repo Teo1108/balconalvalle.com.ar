@@ -1,0 +1,112 @@
+// Resumen del mes en curso para la portada de /admin. Reúne los mismos
+// cálculos que las pestañas (reporte, ocupación, gastos, pre-reservas).
+import type { CabinId } from '@/lib/disponibilidad';
+import { ganancia, resumenPreReservas, type FilaGasto, type FilaPreReserva } from './analisis';
+import { fechasEntre, nochesOcupadas, ocupacionPorMes } from './indicadores';
+import { armarReporte, type FilaRecibo, type PreReserva, type Totales } from './reporte';
+import type { FilaReserva } from './sync';
+import type { Tarifa } from './tarifas';
+
+export type DatosResumen = {
+  hoy: string;
+  tarifas: Tarifa[];
+  reservas: FilaReserva[];
+  preReservas: PreReserva[];
+  recibos: FilaRecibo[];
+  registroPreReservas: FilaPreReserva[];
+  gastos: FilaGasto[];
+};
+
+export type ResumenMes = {
+  mes: string; // YYYY-MM
+  desde: string;
+  hasta: string;
+  totales: Totales;
+  totalMes: number; // realizado + aprox.
+  totalMesAnterior: number;
+  variacion: number | null; // % contra el mes anterior; null si el anterior fue 0
+  porDia: Array<{ dia: string; acumulado: number }>;
+  porCabana: Array<{ cabana: CabinId; realizado: number; aprox: number; cobrado: number }>;
+  ocupacion: Record<CabinId, number>;
+  libresRestantes: Record<CabinId, number>; // noches libres desde hoy hasta fin de mes
+  noches: Record<CabinId, Record<string, string>>; // noche ocupada → huésped
+  proximos: Array<{ cabana: CabinId; huesped: string; checkIn: string; checkOut: string; noches: number }>;
+  gastos: number;
+  ganancia: number; // realizado − gastos
+  preReservas: { pendientes: number; pagadas: number; vencidas: number };
+};
+
+const CABANAS: CabinId[] = ['cabana1', 'cabana2'];
+
+function limitesMes(anio: number, mes: number): { desde: string; hasta: string } {
+  const desde = new Date(Date.UTC(anio, mes - 1, 1)).toISOString().slice(0, 10);
+  const hasta = new Date(Date.UTC(anio, mes, 0)).toISOString().slice(0, 10);
+  return { desde, hasta };
+}
+
+const quien = (r: FilaReserva) => r.huesped || `Reserva de ${r.origen}`;
+
+export function resumenDelMes(d: DatosResumen): ResumenMes {
+  const anio = Number(d.hoy.slice(0, 4));
+  const mes = Number(d.hoy.slice(5, 7));
+  const { desde, hasta } = limitesMes(anio, mes);
+  const anterior = limitesMes(mes === 1 ? anio - 1 : anio, mes === 1 ? 12 : mes - 1);
+
+  const reporte = (p: { desde: string; hasta: string; agrupacion?: 'dia' | 'mes'; cabana?: CabinId }) =>
+    armarReporte({ ...d, agrupacion: 'mes', ...p });
+
+  const { totales } = reporte({ desde, hasta });
+  const totalMes = totales.realizado + totales.aprox;
+  const prev = reporte(anterior).totales;
+  const totalMesAnterior = prev.realizado + prev.aprox;
+
+  const porClave = new Map(reporte({ desde, hasta, agrupacion: 'dia' }).barras.map((b) => [b.clave, b.realizado + b.aprox]));
+  let acumulado = 0;
+  const porDia = fechasEntre(desde, hasta).map((dia) => ({ dia, acumulado: (acumulado += porClave.get(dia) ?? 0) }));
+
+  const ocupadas = nochesOcupadas(d.reservas);
+  const vigentes = d.reservas.filter((r) => r.estado !== 'Cancelada');
+  const noches = { cabana1: {}, cabana2: {} } as Record<CabinId, Record<string, string>>;
+  for (const r of vigentes) {
+    for (const dia of fechasEntre(r.checkIn > desde ? r.checkIn : desde, hasta)) {
+      if (dia >= r.checkOut) break;
+      noches[r.cabana][dia] = quien(r);
+    }
+  }
+  const restantes = fechasEntre(d.hoy, hasta);
+
+  const resultado = ganancia({ gastos: d.gastos, facturado: totales.realizado, cobrado: totales.cobrado, desde, hasta });
+  const pre = resumenPreReservas(d.registroPreReservas.filter((p) => p.checkIn >= desde && p.checkIn <= hasta));
+
+  return {
+    mes: d.hoy.slice(0, 7),
+    desde,
+    hasta,
+    totales,
+    totalMes,
+    totalMesAnterior,
+    variacion: totalMesAnterior ? Math.round((totalMes / totalMesAnterior - 1) * 100) : null,
+    porDia,
+    porCabana: CABANAS.map((cabana) => {
+      const t = reporte({ desde, hasta, cabana }).totales;
+      return { cabana, realizado: t.realizado, aprox: t.aprox, cobrado: t.cobrado };
+    }),
+    ocupacion: {
+      cabana1: ocupacionPorMes({ reservas: d.reservas, desde, hasta, cabana: 'cabana1' }).total,
+      cabana2: ocupacionPorMes({ reservas: d.reservas, desde, hasta, cabana: 'cabana2' }).total,
+    },
+    libresRestantes: {
+      cabana1: restantes.filter((x) => !ocupadas.cabana1.has(x)).length,
+      cabana2: restantes.filter((x) => !ocupadas.cabana2.has(x)).length,
+    },
+    noches,
+    proximos: vigentes
+      .filter((r) => r.checkIn >= d.hoy)
+      .sort((a, b) => a.checkIn.localeCompare(b.checkIn))
+      .slice(0, 5)
+      .map((r) => ({ cabana: r.cabana, huesped: quien(r), checkIn: r.checkIn, checkOut: r.checkOut, noches: r.noches })),
+    gastos: resultado.gastos,
+    ganancia: resultado.gananciaFacturado,
+    preReservas: { pendientes: pre.pendientes, pagadas: pre.pagadas, vencidas: pre.vencidas },
+  };
+}

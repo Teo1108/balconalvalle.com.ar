@@ -1,0 +1,100 @@
+import { describe, expect, it } from 'vitest';
+import { resumenDelMes, type DatosResumen } from './resumen';
+import type { FilaReserva } from './sync';
+
+const T = [
+  { temporada: 'Alta', meses: [1, 2, 7, 8], precioNoche: 99900 },
+  { temporada: 'Media', meses: [12, 3, 9], precioNoche: 79900 },
+  { temporada: 'Baja', meses: [4, 5, 6, 10, 11], precioNoche: 69900 },
+];
+const r = (p: Partial<FilaReserva>): FilaReserva => ({
+  uid: p.uid ?? 'u', cabana: 'cabana1', origen: 'Google', huesped: 'Pablo', checkIn: '2027-03-10', checkOut: '2027-03-13',
+  noches: 3, precio: 3 * 79900, estado: 'Futura', ...p,
+});
+const base = (p: Partial<DatosResumen> = {}): DatosResumen => ({
+  hoy: '2027-03-11', tarifas: T, reservas: [], preReservas: [], recibos: [], registroPreReservas: [], gastos: [], ...p,
+});
+
+describe('resumenDelMes', () => {
+  it('toma el mes en curso según hoy', () => {
+    const s = resumenDelMes(base());
+    expect([s.mes, s.desde, s.hasta]).toEqual(['2027-03', '2027-03-01', '2027-03-31']);
+  });
+
+  it('suma lo facturado del mes y lo separa por cabaña', () => {
+    const s = resumenDelMes(base({
+      reservas: [r({ uid: 'a' }), r({ uid: 'b', cabana: 'cabana2', checkIn: '2027-03-20', checkOut: '2027-03-22', noches: 2, precio: 2 * 79900 })],
+    }));
+    expect(s.totales.realizado).toBe(79900); // noche del 10 (ya pasó)
+    expect(s.totales.aprox).toBe(79900 * 2 + 79900 * 2); // 11 y 12 de cab 1 + 20 y 21 de cab 2
+    expect(s.totalMes).toBe(79900 * 5);
+    expect(s.porCabana.map((c) => [c.cabana, c.realizado + c.aprox])).toEqual([['cabana1', 79900 * 3], ['cabana2', 79900 * 2]]);
+  });
+
+  it('compara con el mes anterior en %', () => {
+    const s = resumenDelMes(base({
+      reservas: [r({ uid: 'a' }), r({ uid: 'feb', checkIn: '2027-02-01', checkOut: '2027-02-03', noches: 2, precio: 2 * 99900, estado: 'Realizada' })],
+    }));
+    expect(s.totalMesAnterior).toBe(99900 * 2);
+    expect(s.variacion).toBe(Math.round(((79900 * 3) / (99900 * 2) - 1) * 100));
+  });
+
+  it('sin facturación el mes anterior la variación es null', () => {
+    expect(resumenDelMes(base({ reservas: [r({})] })).variacion).toBeNull();
+  });
+
+  it('acumula lo facturado día por día en todo el mes', () => {
+    const s = resumenDelMes(base({ reservas: [r({})] }));
+    expect(s.porDia).toHaveLength(31);
+    expect(s.porDia[8].acumulado).toBe(0); // 9/3
+    expect(s.porDia[9].acumulado).toBe(79900); // 10/3
+    expect(s.porDia[30].acumulado).toBe(79900 * 3);
+  });
+
+  it('da la ocupación del mes y las noches libres que quedan por cabaña', () => {
+    const s = resumenDelMes(base({ reservas: [r({})] }));
+    expect(s.ocupacion).toEqual({ cabana1: 9.7, cabana2: 0 });
+    // del 11 al 31 son 21 noches; cab 1 tiene ocupadas el 11 y el 12
+    expect(s.libresRestantes).toEqual({ cabana1: 19, cabana2: 21 });
+  });
+
+  it('marca las noches ocupadas del mes con el huésped, sin las canceladas', () => {
+    const s = resumenDelMes(base({ reservas: [r({}), r({ uid: 'x', cabana: 'cabana2', estado: 'Cancelada' })] }));
+    expect(s.noches.cabana1).toEqual({ '2027-03-10': 'Pablo', '2027-03-11': 'Pablo', '2027-03-12': 'Pablo' });
+    expect(s.noches.cabana2).toEqual({});
+  });
+
+  it('lista los próximos ingresos desde hoy, ordenados, hasta 5', () => {
+    const reservas = ['2027-03-25', '2027-03-11', '2027-03-15', '2027-04-02', '2027-04-10', '2027-04-20', '2027-03-01'].map((d, i) =>
+      r({ uid: `p${i}`, checkIn: d, checkOut: d, huesped: `H${i}` }),
+    );
+    const s = resumenDelMes(base({ reservas }));
+    expect(s.proximos.map((p) => p.checkIn)).toEqual(['2027-03-11', '2027-03-15', '2027-03-25', '2027-04-02', '2027-04-10']);
+  });
+
+  it('sin nombre el huésped muestra el canal', () => {
+    const s = resumenDelMes(base({ reservas: [r({ huesped: '', origen: 'Booking', checkIn: '2027-03-20', checkOut: '2027-03-22' })] }));
+    expect(s.proximos[0].huesped).toBe('Reserva de Booking');
+  });
+
+  it('resta los gastos del mes a lo realizado', () => {
+    const s = resumenDelMes(base({
+      reservas: [r({})],
+      gastos: [
+        { fecha: '2027-03-05', concepto: 'limpieza', categoria: 'Limpieza', cabana: 'Ambas', monto: 10000 },
+        { fecha: '2027-02-05', concepto: 'luz', categoria: 'Luz', cabana: 'Ambas', monto: 5000 },
+      ],
+    }));
+    expect(s.gastos).toBe(10000);
+    expect(s.ganancia).toBe(79900 - 10000);
+  });
+
+  it('cuenta las pre-reservas con ingreso en el mes por estado', () => {
+    const pre = (uid: string, checkIn: string, estado: 'Pendiente' | 'Pagada' | 'Vencida') =>
+      ({ uid, cabana: 'cabana1' as const, checkIn, checkOut: checkIn, precio: 0, estado });
+    const s = resumenDelMes(base({
+      registroPreReservas: [pre('1', '2027-03-20', 'Pendiente'), pre('2', '2027-03-05', 'Pagada'), pre('3', '2027-04-05', 'Vencida')],
+    }));
+    expect(s.preReservas).toEqual({ pendientes: 1, pagadas: 1, vencidas: 0 });
+  });
+});

@@ -4,6 +4,8 @@ import CalendarioAdmin from '@/components/admin/calendario-admin';
 import GraficoFacturacion from '@/components/admin/grafico-facturacion';
 import GraficoComparacion from '@/components/admin/grafico-comparacion';
 import GraficoOcupacion from '@/components/admin/grafico-ocupacion';
+import ResumenMesVista from '@/components/admin/resumen-mes';
+import { resumenDelMes } from '@/lib/facturacion/resumen';
 import { comparacionAnual, estadiaPromedio, huecos, nochesLibres, ocupacionPorMes } from '@/lib/facturacion/indicadores';
 import type { CabinId } from '@/lib/disponibilidad';
 import { todayAR } from '@/lib/disponibilidad';
@@ -22,6 +24,7 @@ import { leerGastos, leerRegistroPreReservas } from '@/lib/facturacion/datos-ana
 import { agregarGasto, emitirRecibo, salir } from './acciones';
 
 const PESTANAS = [
+  ['resumen', 'Resumen'],
   ['facturacion', 'Facturación'],
   ['calendario', 'Calendario'],
   ['ocupacion', 'Ocupación'],
@@ -54,7 +57,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
   const desde = FECHA.test(searchParams.desde ?? '') ? searchParams.desde! : def.desde;
   const hasta = FECHA.test(searchParams.hasta ?? '') ? searchParams.hasta! : def.hasta;
   const cabana = (['cabana1', 'cabana2'] as const).find((c) => c === searchParams.cabana);
-  const tab: Pestana = PESTANAS.find(([t]) => t === searchParams.tab)?.[0] ?? 'facturacion';
+  const tab: Pestana = PESTANAS.find(([t]) => t === searchParams.tab)?.[0] ?? 'resumen';
   const mesParam = searchParams.mes?.match(/^(\d{4})-(\d{2})$/);
   const mesCalendario =
     mesParam && +mesParam[2] >= 1 && +mesParam[2] <= 12
@@ -123,6 +126,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         </p>
       )}
 
+      {tab === 'resumen' && (
+        <ResumenMesVista
+          s={resumenDelMes({ hoy, tarifas, reservas, preReservas, recibos, registroPreReservas, gastos })}
+          hoy={hoy}
+        />
+      )}
+
       {tab === 'calendario' && (
         <CalendarioAdmin
           mes={mesCalendario}
@@ -132,7 +142,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         />
       )}
 
-      {tab !== 'calendario' && (
+      {tab !== 'calendario' && tab !== 'resumen' && (
       <form className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 shadow">
         <input type="hidden" name="tab" value={tab} />
         <label className="text-sm">

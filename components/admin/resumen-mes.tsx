@@ -1,0 +1,146 @@
+// Portada de /admin: el mes en curso de un vistazo.
+import Link from 'next/link';
+import type { CabinId } from '@/lib/disponibilidad';
+import { fechasEntre } from '@/lib/facturacion/indicadores';
+import type { ResumenMes } from '@/lib/facturacion/resumen';
+import { BarrasPorCabana, LineaAcumulada } from './graficos-resumen';
+
+const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+const DIAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
+const NOMBRE: Record<CabinId, string> = { cabana1: 'Cabaña 1', cabana2: 'Cabaña 2' };
+const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`;
+const ddmm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
+
+const tarjeta = 'rounded-2xl bg-white p-5 shadow-sm ring-1 ring-valle-sand/40';
+const titulo = 'text-sm font-medium text-valle-dark/70';
+
+function Calendario({ cabana, s, hoy }: { cabana: CabinId; s: ResumenMes; hoy: string }) {
+  const dias = fechasEntre(s.desde, s.hasta);
+  const vacios = (new Date(`${s.desde}T00:00:00Z`).getUTCDay() + 6) % 7;
+  const noches = s.noches[cabana];
+  return (
+    <div className={tarjeta}>
+      <div className="mb-3 flex items-baseline justify-between">
+        <h3 className="font-semibold text-valle-dark">{NOMBRE[cabana]}</h3>
+        <span className="text-xs text-valle-dark/60">{s.libresRestantes[cabana]} noches libres</span>
+      </div>
+      <div className="grid grid-cols-7 gap-1 text-center text-xs">
+        {DIAS.map((d, i) => (
+          <div key={i} className="pb-1 font-semibold text-valle-dark/50">{d}</div>
+        ))}
+        {Array.from({ length: vacios }, (_, i) => <div key={`v${i}`} />)}
+        {dias.map((dia) => {
+          const quien = noches[dia];
+          const pasado = dia < hoy;
+          const estilo = quien
+            ? `bg-valle-sand text-valle-dark font-semibold ${pasado ? 'opacity-50' : ''}`
+            : pasado
+              ? 'text-valle-dark/25'
+              : 'text-valle-dark/80';
+          const esHoy = dia === hoy ? 'ring-2 ring-valle-brown' : '';
+          return (
+            <div
+              key={dia}
+              title={quien ? `${Number(dia.slice(8))}: ${quien}` : `${Number(dia.slice(8))}: libre`}
+              className={`flex aspect-square items-center justify-center rounded-md ${estilo} ${esHoy}`}
+            >
+              {Number(dia.slice(8))}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export default function ResumenMesVista({ s, hoy }: { s: ResumenMes; hoy: string }) {
+  const nombreMes = `${MESES[Number(s.mes.slice(5)) - 1]} ${s.mes.slice(0, 4)}`;
+  const variacion =
+    s.variacion === null ? 'Sin datos del mes anterior' : `${s.variacion >= 0 ? '+' : ''}${s.variacion}% vs. mes anterior`;
+  const barras = s.porCabana.map((c) => ({ nombre: NOMBRE[c.cabana], realizado: c.realizado, aprox: c.aprox, cobrado: c.cobrado }));
+
+  return (
+    <section className="space-y-4">
+      <h2 className="text-2xl font-bold text-valle-dark">Resumen de {nombreMes}</h2>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <div className={tarjeta}>
+          <p className={titulo}>Facturado del mes</p>
+          <p className="mt-1 text-3xl font-bold text-valle-dark">{pesos(s.totalMes)}</p>
+          <p className={`text-xs ${s.variacion !== null && s.variacion < 0 ? 'text-red-700' : 'text-valle-dark/60'}`}>{variacion}</p>
+          <LineaAcumulada datos={s.porDia} />
+          <p className="text-xs text-valle-dark/60">
+            Realizado {pesos(s.totales.realizado)} · aprox. {pesos(s.totales.aprox)}
+          </p>
+        </div>
+
+        <div className={tarjeta}>
+          <p className={titulo}>Ocupación del mes</p>
+          <div className="mt-3 space-y-4">
+            {(['cabana1', 'cabana2'] as const).map((c) => (
+              <div key={c}>
+                <div className="mb-1 flex justify-between text-sm">
+                  <span className="text-valle-dark">{NOMBRE[c]}</span>
+                  <span className="font-bold text-valle-dark">{s.ocupacion[c]}%</span>
+                </div>
+                <div className="h-2.5 rounded-full bg-valle-cream">
+                  <div className="h-2.5 rounded-full bg-valle-brown" style={{ width: `${Math.min(100, s.ocupacion[c])}%` }} />
+                </div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-xs text-valle-dark/60">
+            Noches libres que quedan: {s.libresRestantes.cabana1 + s.libresRestantes.cabana2}
+          </p>
+        </div>
+
+        <div className={tarjeta}>
+          <p className={titulo}>Próximos ingresos</p>
+          <ul className="mt-3 space-y-3">
+            {s.proximos.map((p) => (
+              <li key={`${p.cabana}${p.checkIn}`} className="flex items-center gap-3">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-valle-sand/50 text-sm font-bold text-valle-brown">
+                  {p.huesped.charAt(0).toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-medium text-valle-dark">{p.huesped.split(' - ')[0]}</p>
+                  <p className="text-xs text-valle-dark/60">
+                    {ddmm(p.checkIn)} → {ddmm(p.checkOut)} · {NOMBRE[p.cabana]}
+                  </p>
+                </div>
+              </li>
+            ))}
+            {s.proximos.length === 0 && <li className="text-sm text-valle-dark/60">No hay ingresos próximos.</li>}
+          </ul>
+        </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-3">
+        <div className={`${tarjeta} md:col-span-2`}>
+          <p className={titulo}>Facturado por cabaña</p>
+          <BarrasPorCabana datos={barras} />
+          <p className="text-xs text-valle-dark/60">Las noches futuras son aproximadas: el huésped puede cancelar.</p>
+        </div>
+        <div className="grid gap-4">
+          <div className={tarjeta}>
+            <p className={titulo}>Gastos y ganancia</p>
+            <p className="mt-2 text-sm text-valle-dark">Gastos: <b>{pesos(s.gastos)}</b></p>
+            <p className="text-sm text-valle-dark">Ganancia (sobre lo realizado): <b>{pesos(s.ganancia)}</b></p>
+            <Link href="/admin?tab=gastos" className="mt-2 inline-block text-xs font-semibold text-valle-brown underline">Ver gastos</Link>
+          </div>
+          <div className={tarjeta}>
+            <p className={titulo}>Pre-reservas del mes</p>
+            <p className="mt-2 text-sm text-valle-dark">
+              <b>{s.preReservas.pendientes}</b> pendientes · <b>{s.preReservas.pagadas}</b> pagadas · <b>{s.preReservas.vencidas}</b> vencidas
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Calendario cabana="cabana1" s={s} hoy={hoy} />
+        <Calendario cabana="cabana2" s={s} hoy={hoy} />
+      </div>
+    </section>
+  );
+}

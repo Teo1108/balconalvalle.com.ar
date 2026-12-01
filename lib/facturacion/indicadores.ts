@@ -12,14 +12,14 @@ const sumarDias = (fecha: string, dias: number) =>
 const redondear1 = (n: number) => Math.round(n * 10) / 10;
 const vigentes = (reservas: FilaReserva[]) => reservas.filter((r) => r.estado !== 'Cancelada');
 
-function fechasEntre(desde: string, hasta: string): string[] {
+export function fechasEntre(desde: string, hasta: string): string[] {
   const lista: string[] = [];
   for (let d = desde; d <= hasta; d = sumarDias(d, 1)) lista.push(d);
   return lista;
 }
 
 // Noches ocupadas por cabaña (un Set evita contar dos veces reservas superpuestas).
-function nochesOcupadas(reservas: FilaReserva[]): Record<CabinId, Set<string>> {
+export function nochesOcupadas(reservas: FilaReserva[]): Record<CabinId, Set<string>> {
   const ocupadas: Record<CabinId, Set<string>> = { cabana1: new Set(), cabana2: new Set() };
   for (const r of vigentes(reservas)) {
     for (let d = r.checkIn; d < r.checkOut; d = sumarDias(d, 1)) ocupadas[r.cabana].add(d);
