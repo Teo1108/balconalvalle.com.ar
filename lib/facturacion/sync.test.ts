@@ -148,3 +148,12 @@ describe('descripción', () => {
     expect(r.actualizar.map((f) => [f.estado, f.descripcion])).toEqual([['Realizada', 'pagó todo']]);
   });
 });
+
+import { filaDesdeAirtable } from './sync';
+
+describe('montos reales cargados a mano', () => {
+  it('lee Monto (ARS) y Monto (USD) de Airtable', () => {
+    const f = filaDesdeAirtable({ id: 'rec1', fields: { UID: 'u', 'Cabaña': 'cabana1', 'Monto (ARS)': 178000, 'Monto (USD)': 52.51 } });
+    expect([f.montoArs, f.montoUsd]).toEqual([178000, 52.51]);
+  });
+});

@@ -21,6 +21,8 @@ export type FilaReserva = {
   estado: EstadoReserva;
   creada?: string; // fecha en que se creó el evento (YYYY-MM-DD); Booking no la trae
   descripcion?: string; // notas del evento (pagos anotados a mano, código de Ellie, etc.)
+  montoArs?: number; // monto real cobrado en pesos (cargado a mano; la sync no lo toca)
+  montoUsd?: number; // monto real cobrado en dólares (cargado a mano; la sync no lo toca)
 };
 
 function desdeEvento(e: EventoCabana, tarifas: Tarifa[], hoy: string): FilaReserva {
@@ -121,6 +123,8 @@ export function filaDesdeAirtable(r: { id: string; fields: CamposReserva }): Fil
     estado: (f.Estado as EstadoReserva) ?? 'Futura',
     ...(f.Creada ? { creada: String(f.Creada) } : {}),
     ...(f['Descripción'] ? { descripcion: String(f['Descripción']) } : {}),
+    ...(typeof f['Monto (ARS)'] === 'number' ? { montoArs: f['Monto (ARS)'] } : {}),
+    ...(typeof f['Monto (USD)'] === 'number' ? { montoUsd: f['Monto (USD)'] } : {}),
   };
 }
 
