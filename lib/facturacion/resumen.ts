@@ -47,6 +47,11 @@ function limitesMes(anio: number, mes: number): { desde: string; hasta: string }
 
 const quien = (r: FilaReserva) => r.huesped || `Reserva de ${r.origen}`;
 
+// Noches libres del mes que todavía no pasaron (un mes pasado da 0).
+export function libresRestantes(desde: string, hasta: string, hoy: string, ocupadas: Set<string>): number {
+  return fechasEntre(hoy > desde ? hoy : desde, hasta).filter((d) => !ocupadas.has(d)).length;
+}
+
 // `mesElegido` (YYYY-MM) permite ver otro mes; sin él, o si es inválido, el mes en curso.
 export function resumenDelMes(d: DatosResumen, mesElegido?: string): ResumenMes {
   const m = mesElegido?.match(/^(\d{4})-(\d{2})$/);
@@ -78,7 +83,6 @@ export function resumenDelMes(d: DatosResumen, mesElegido?: string): ResumenMes 
       noches[r.cabana][dia] = quien(r);
     }
   }
-  const restantes = fechasEntre(d.hoy > desde ? d.hoy : desde, hasta);
   // Mes en curso: los próximos 5 ingresos desde hoy. Otro mes: los ingresos de ese mes.
   const ingresos = esMesActual
     ? vigentes.filter((r) => r.checkIn >= d.hoy)
@@ -106,8 +110,8 @@ export function resumenDelMes(d: DatosResumen, mesElegido?: string): ResumenMes 
       cabana2: ocupacionPorMes({ reservas: d.reservas, desde, hasta, cabana: 'cabana2' }).total,
     },
     libresRestantes: {
-      cabana1: restantes.filter((x) => !ocupadas.cabana1.has(x)).length,
-      cabana2: restantes.filter((x) => !ocupadas.cabana2.has(x)).length,
+      cabana1: libresRestantes(desde, hasta, d.hoy, ocupadas.cabana1),
+      cabana2: libresRestantes(desde, hasta, d.hoy, ocupadas.cabana2),
     },
     noches,
     proximos: ingresos

@@ -8,7 +8,7 @@ import ResumenMesVista from '@/components/admin/resumen-mes';
 import { resumenDelMes } from '@/lib/facturacion/resumen';
 import { comparacionAnual, estadiaPromedio, huecos, nochesLibres, ocupacionPorMes } from '@/lib/facturacion/indicadores';
 import type { CabinId } from '@/lib/disponibilidad';
-import { todayAR } from '@/lib/disponibilidad';
+import { getMonthAvailability, todayAR } from '@/lib/disponibilidad';
 import { leerPreReservas, leerRecibos, reservasParaRecibo } from '@/lib/facturacion/recibos';
 import { armarReporte, type Agrupacion } from '@/lib/facturacion/reporte';
 import { leerReservas, leerTarifas } from '@/lib/facturacion/sync';
@@ -107,6 +107,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
   const resultado = ganancia({ gastos, facturado: totales.realizado, cobrado: totales.cobrado, desde, hasta, cabana });
 
+  // Resumen: números desde Airtable; días ocupados en vivo, igual que /calendario.
+  const resumen =
+    tab === 'resumen'
+      ? resumenDelMes({ hoy, tarifas, reservas, preReservas, recibos, registroPreReservas, gastos }, searchParams.mes)
+      : null;
+  const vivo = resumen ? await getMonthAvailability(+resumen.mes.slice(0, 4), +resumen.mes.slice(5)) : [];
+
   const urlTab = (t: Pestana) => {
     const q = new URLSearchParams({ tab: t, agrupacion, desde, hasta, ...(cabana ? { cabana } : {}) });
     return `/admin?${q.toString()}`;
@@ -126,12 +133,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         </p>
       )}
 
-      {tab === 'resumen' && (
-        <ResumenMesVista
-          s={resumenDelMes({ hoy, tarifas, reservas, preReservas, recibos, registroPreReservas, gastos }, searchParams.mes)}
-          hoy={hoy}
-        />
-      )}
+      {resumen && <ResumenMesVista s={resumen} hoy={hoy} vivo={vivo} />}
 
       {tab === 'calendario' && (
         <CalendarioAdmin

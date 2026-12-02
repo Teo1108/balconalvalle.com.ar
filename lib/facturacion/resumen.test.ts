@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resumenDelMes, type DatosResumen } from './resumen';
+import { libresRestantes, resumenDelMes, type DatosResumen } from './resumen';
 import type { FilaReserva } from './sync';
 
 const T = [
@@ -96,6 +96,17 @@ describe('resumenDelMes', () => {
       registroPreReservas: [pre('1', '2027-03-20', 'Pendiente'), pre('2', '2027-03-05', 'Pagada'), pre('3', '2027-04-05', 'Vencida')],
     }));
     expect(s.preReservas).toEqual({ pendientes: 1, pagadas: 1, vencidas: 0 });
+  });
+});
+
+describe('libresRestantes', () => {
+  const ocupadas = new Set(['2027-03-05', '2027-03-20', '2027-03-21']);
+  it('cuenta desde hoy hasta fin de mes las noches no ocupadas', () => {
+    expect(libresRestantes('2027-03-01', '2027-03-31', '2027-03-11', ocupadas)).toBe(19);
+  });
+  it('un mes pasado da 0 y uno futuro cuenta todo el mes', () => {
+    expect(libresRestantes('2027-02-01', '2027-02-28', '2027-03-11', ocupadas)).toBe(0);
+    expect(libresRestantes('2027-04-01', '2027-04-30', '2027-03-11', ocupadas)).toBe(30);
   });
 });
 

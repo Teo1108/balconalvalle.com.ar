@@ -1,9 +1,9 @@
 // Portada de /admin: el mes en curso de un vistazo.
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import type { CabinId } from '@/lib/disponibilidad';
+import type { CabinId, CabinMonth } from '@/lib/disponibilidad';
 import { fechasEntre } from '@/lib/facturacion/indicadores';
-import type { ResumenMes } from '@/lib/facturacion/resumen';
+import { libresRestantes, type ResumenMes } from '@/lib/facturacion/resumen';
 import { BarrasPorCabana, LineaAcumulada } from './graficos-resumen';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -15,7 +15,21 @@ const ddmm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
 const tarjeta = 'rounded-2xl bg-white p-5 shadow-sm ring-1 ring-valle-sand/40';
 const titulo = 'text-sm font-medium text-valle-dark/70';
 
-function Calendario({ cabana, s, hoy }: { cabana: CabinId; s: ResumenMes; hoy: string }) {
+function Calendario({
+  cabana,
+  s,
+  hoy,
+  ocupadas,
+  libres,
+  enVivo,
+}: {
+  cabana: CabinId;
+  s: ResumenMes;
+  hoy: string;
+  ocupadas: Set<string>;
+  libres: number;
+  enVivo: boolean;
+}) {
   const dias = fechasEntre(s.desde, s.hasta);
   const vacios = (new Date(`${s.desde}T00:00:00Z`).getUTCDay() + 6) % 7;
   const noches = s.noches[cabana];
@@ -23,15 +37,18 @@ function Calendario({ cabana, s, hoy }: { cabana: CabinId; s: ResumenMes; hoy: s
     <div className={tarjeta}>
       <div className="mb-3 flex items-baseline justify-between">
         <h3 className="font-semibold text-valle-dark">{NOMBRE[cabana]}</h3>
-        <span className="text-xs text-valle-dark/60">{s.libresRestantes[cabana]} noches libres</span>
+        <span className="text-xs text-valle-dark/60">{libres} noches libres</span>
       </div>
+      {!enVivo && (
+        <p className="mb-2 text-xs text-valle-dark/60">No se pudo leer el calendario en vivo: se muestra lo guardado en Airtable.</p>
+      )}
       <div className="grid grid-cols-7 gap-1 text-center text-xs">
         {DIAS.map((d, i) => (
           <div key={i} className="pb-1 font-semibold text-valle-dark/50">{d}</div>
         ))}
         {Array.from({ length: vacios }, (_, i) => <div key={`v${i}`} />)}
         {dias.map((dia) => {
-          const quien = noches[dia];
+          const quien = ocupadas.has(dia) ? (noches[dia] ?? 'Ocupado') : undefined;
           const pasado = dia < hoy;
           const estilo = quien
             ? `bg-valle-sand text-valle-dark font-semibold ${pasado ? 'opacity-50' : ''}`
@@ -59,7 +76,16 @@ function mover(mes: string, delta: number): string {
   return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
 }
 
-export default function ResumenMesVista({ s, hoy }: { s: ResumenMes; hoy: string }) {
+// `vivo`: días ocupados leídos en vivo de los calendarios (como /calendario).
+// Si una cabaña no se pudo leer, se usa lo guardado en Airtable.
+export default function ResumenMesVista({ s, hoy, vivo }: { s: ResumenMes; hoy: string; vivo: CabinMonth[] }) {
+  const cal = Object.fromEntries(
+    (['cabana1', 'cabana2'] as const).map((c) => {
+      const busy = vivo.find((v) => v.id === c)?.busyNights;
+      const ocupadas = new Set(busy ?? Object.keys(s.noches[c]));
+      return [c, { ocupadas, enVivo: Boolean(busy), libres: libresRestantes(s.desde, s.hasta, hoy, ocupadas) }];
+    }),
+  ) as Record<CabinId, { ocupadas: Set<string>; enVivo: boolean; libres: number }>;
   const nombreMes = `${MESES[Number(s.mes.slice(5)) - 1]} ${s.mes.slice(0, 4)}`;
   const url = (m: string) => `/admin?tab=resumen&mes=${m}`;
   const flecha = 'inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-valle-dark shadow-sm ring-1 ring-valle-sand/40 hover:bg-valle-sand/30';
@@ -107,7 +133,7 @@ export default function ResumenMesVista({ s, hoy }: { s: ResumenMes; hoy: string
             ))}
           </div>
           <p className="mt-4 text-xs text-valle-dark/60">
-            Noches libres que quedan: {s.libresRestantes.cabana1 + s.libresRestantes.cabana2}
+            Noches libres que quedan: {cal.cabana1.libres + cal.cabana2.libres}
           </p>
         </div>
 
@@ -155,8 +181,8 @@ export default function ResumenMesVista({ s, hoy }: { s: ResumenMes; hoy: string
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Calendario cabana="cabana1" s={s} hoy={hoy} />
-        <Calendario cabana="cabana2" s={s} hoy={hoy} />
+        <Calendario cabana="cabana1" s={s} hoy={hoy} {...cal.cabana1} />
+        <Calendario cabana="cabana2" s={s} hoy={hoy} {...cal.cabana2} />
       </div>
     </section>
   );
