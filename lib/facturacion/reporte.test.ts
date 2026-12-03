@@ -145,3 +145,37 @@ describe('pre-reservas desde calendario', () => {
     expect(r.totales.aprox).toBe(239700 + 79900);
   });
 });
+
+describe('reservas marcadas como pagadas', () => {
+  it('cuentan como cobrado el total: la seña en su fecha y el resto en el check-in', () => {
+    const r = armarReporte({ ...base, agrupacion: 'dia', reservas: [reserva({ pagada: true })], recibos: [recibo()], hoy: '2027-03-20' });
+    expect(r.totales.cobrado).toBe(239700);
+    expect(r.barras.find((b) => b.clave === '2027-03-05')?.cobrado).toBe(23970);
+    expect(r.barras.find((b) => b.clave === '2027-03-10')?.cobrado).toBe(239700 - 23970);
+  });
+
+  it('sin seña cargada, todo el total se cobra en el check-in', () => {
+    const r = armarReporte({ ...base, reservas: [reserva({ pagada: true })], hoy: '2027-03-20' });
+    expect(r.totales.cobrado).toBe(239700);
+  });
+
+  it('no dejan saldo pendiente', () => {
+    const r = armarReporte({ ...base, reservas: [reserva({ pagada: true })], recibos: [recibo()], hoy: '2027-03-20' });
+    expect(r.totales.saldoPendiente).toBe(0);
+  });
+
+  it('si la seña ya supera el total no se suma nada más', () => {
+    const r = armarReporte({ ...base, reservas: [reserva({ pagada: true, precio: 20000 })], recibos: [recibo()], hoy: '2027-03-20' });
+    expect(r.totales.cobrado).toBe(23970);
+  });
+
+  it('el resto queda fuera si el check-in cae fuera del período', () => {
+    const r = armarReporte({ ...base, reservas: [reserva({ pagada: true, checkIn: '2027-02-27' })], hoy: '2027-03-20' });
+    expect(r.totales.cobrado).toBe(0);
+  });
+
+  it('una pagada cancelada no suma el resto', () => {
+    const r = armarReporte({ ...base, reservas: [reserva({ pagada: true, estado: 'Cancelada' })], hoy: '2027-03-20' });
+    expect(r.totales.cobrado).toBe(0);
+  });
+});

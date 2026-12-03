@@ -105,6 +105,16 @@ export function armarReporte(p: {
   const recibos = p.recibos.filter(deLaCabana);
   for (const rec of recibos) if (enRango(rec.fecha)) balde(rec.fecha).cobrado += rec.recibido;
 
+  // Reserva marcada como pagada: lo que falta para el total (precio guardado
+  // menos la seña de los recibos) se cuenta cobrado el día del check-in.
+  const pagadas = new Set<string>();
+  for (const r of reservas.filter((x) => x.pagada)) {
+    pagadas.add(r.uid);
+    const sena = p.recibos.filter((x) => x.reservaUid === r.uid).reduce((s, x) => s + x.recibido, 0);
+    const resto = r.precio - sena;
+    if (resto > 0 && enRango(r.checkIn)) balde(r.checkIn).cobrado += resto;
+  }
+
   const barras = Array.from(baldes.values()).sort((a, b) => a.clave.localeCompare(b.clave));
   const sumar = (k: 'realizado' | 'aprox' | 'cobrado') => barras.reduce((s, b) => s + b[k], 0);
 
@@ -114,7 +124,7 @@ export function armarReporte(p: {
       realizado: sumar('realizado'),
       aprox: sumar('aprox'),
       cobrado: sumar('cobrado'),
-      saldoPendiente: saldoPendiente(recibos.filter((r) => !canceladas.has(r.reservaUid))),
+      saldoPendiente: saldoPendiente(recibos.filter((r) => !canceladas.has(r.reservaUid) && !pagadas.has(r.reservaUid))),
     },
   };
 }
