@@ -95,7 +95,7 @@ function PorCobrar({ s, marcarPagada }: { s: ResumenMes; marcarPagada: (form: Fo
               <th className="pr-3">Fechas</th>
               <th className="pr-3">Noches</th>
               <th className="pr-3">Total (aprox.)</th>
-              <th className="pr-3">Recibido</th>
+              <th className="pr-3">Seña (ARS)</th>
               <th className="pr-3">Estado</th>
               <th className="pr-3">Notas del calendario</th>
               <th />
