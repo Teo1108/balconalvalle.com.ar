@@ -3,7 +3,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { COOKIE_SESION, sesionValida } from '@/lib/admin-auth';
-import { crear, TABLAS } from '@/lib/facturacion/airtable';
+import { actualizar, crear, TABLAS } from '@/lib/facturacion/airtable';
 import { leerRecibos, siguienteNumero } from '@/lib/facturacion/recibos';
 import { leerReservas } from '@/lib/facturacion/sync';
 import { CATEGORIAS_GASTO } from '@/lib/facturacion/analisis';
@@ -60,6 +60,17 @@ export async function agregarGasto(form: FormData) {
   if (!valido) redirect('/admin?tab=gastos&error=gasto');
   await guardarGasto({ fecha, concepto, categoria, cabana: cabana as 'cabana1' | 'cabana2' | 'Ambas', monto });
   redirect('/admin?tab=gastos');
+}
+
+// Marca una reserva como pagada (casilla "Pagada" en Reservas calendario).
+export async function marcarPagada(form: FormData) {
+  await exigirSesion();
+  const id = String(form.get('id') ?? '');
+  const mes = String(form.get('mes') ?? '');
+  const volver = /^\d{4}-\d{2}$/.test(mes) ? `/admin?tab=resumen&mes=${mes}` : '/admin?tab=resumen';
+  if (!/^rec[A-Za-z0-9]{14}$/.test(id)) redirect(`${volver}&error=pagada`);
+  await actualizar(TABLAS.reservas, [{ id, fields: { Pagada: true } }]);
+  redirect(volver);
 }
 
 export async function salir() {

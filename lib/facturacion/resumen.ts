@@ -31,6 +31,8 @@ export type ResumenMes = {
   ocupacion: Record<CabinId, number>;
   libresRestantes: Record<CabinId, number>; // noches libres desde hoy hasta fin de mes
   noches: Record<CabinId, Record<string, string>>; // noche ocupada → huésped
+  nochesPagadas: Record<CabinId, string[]>; // noches del mes de reservas marcadas como pagadas
+  porCobrar: Array<FilaReserva & { recibido: number }>; // ingreso en los últimos 3 días, sin pagar
   proximos: Array<{ cabana: CabinId; huesped: string; checkIn: string; checkOut: string; noches: number }>;
   gastos: number;
   ganancia: number; // realizado − gastos
@@ -77,12 +79,20 @@ export function resumenDelMes(d: DatosResumen, mesElegido?: string): ResumenMes 
   const ocupadas = nochesOcupadas(d.reservas);
   const vigentes = d.reservas.filter((r) => r.estado !== 'Cancelada');
   const noches = { cabana1: {}, cabana2: {} } as Record<CabinId, Record<string, string>>;
+  const nochesPagadas: Record<CabinId, string[]> = { cabana1: [], cabana2: [] };
   for (const r of vigentes) {
     for (const dia of fechasEntre(r.checkIn > desde ? r.checkIn : desde, hasta)) {
       if (dia >= r.checkOut) break;
       noches[r.cabana][dia] = quien(r);
+      if (r.pagada) nochesPagadas[r.cabana].push(dia);
     }
   }
+  // Por cobrar: siempre respecto de hoy, sin importar el mes que se mire.
+  const hace3 = new Date(Date.parse(`${d.hoy}T00:00:00Z`) - 3 * 864e5).toISOString().slice(0, 10);
+  const porCobrar = vigentes
+    .filter((r) => !r.pagada && r.checkIn >= hace3 && r.checkIn <= d.hoy)
+    .sort((a, b) => a.checkIn.localeCompare(b.checkIn))
+    .map((r) => ({ ...r, recibido: d.recibos.filter((x) => x.reservaUid === r.uid).reduce((s, x) => s + x.recibido, 0) }));
   // Mes en curso: los próximos 5 ingresos desde hoy. Otro mes: los ingresos de ese mes.
   const ingresos = esMesActual
     ? vigentes.filter((r) => r.checkIn >= d.hoy)
@@ -114,6 +124,8 @@ export function resumenDelMes(d: DatosResumen, mesElegido?: string): ResumenMes 
       cabana2: libresRestantes(desde, hasta, d.hoy, ocupadas.cabana2),
     },
     noches,
+    nochesPagadas,
+    porCobrar,
     proximos: ingresos
       .sort((a, b) => a.checkIn.localeCompare(b.checkIn))
       .slice(0, esMesActual ? 5 : 8)

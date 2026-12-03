@@ -33,6 +33,7 @@ function Calendario({
   const dias = fechasEntre(s.desde, s.hasta);
   const vacios = (new Date(`${s.desde}T00:00:00Z`).getUTCDay() + 6) % 7;
   const noches = s.noches[cabana];
+  const pagadas = new Set(s.nochesPagadas[cabana]);
   return (
     <div className={tarjeta}>
       <div className="mb-3 flex items-baseline justify-between">
@@ -49,9 +50,10 @@ function Calendario({
         {Array.from({ length: vacios }, (_, i) => <div key={`v${i}`} />)}
         {dias.map((dia) => {
           const quien = ocupadas.has(dia) ? (noches[dia] ?? 'Ocupado') : undefined;
+          const pagada = Boolean(quien) && pagadas.has(dia);
           const pasado = dia < hoy;
           const estilo = quien
-            ? `bg-valle-sand text-valle-dark font-semibold ${pasado ? 'opacity-50' : ''}`
+            ? `${pagada ? 'bg-emerald-500 text-white' : 'bg-valle-sand text-valle-dark'} font-semibold ${pasado ? 'opacity-50' : ''}`
             : pasado
               ? 'text-valle-dark/25'
               : 'text-valle-dark/80';
@@ -59,7 +61,7 @@ function Calendario({
           return (
             <div
               key={dia}
-              title={quien ? `${Number(dia.slice(8))}: ${quien}` : `${Number(dia.slice(8))}: libre`}
+              title={quien ? `${Number(dia.slice(8))}: ${quien}${pagada ? ' (pagada)' : ''}` : `${Number(dia.slice(8))}: libre`}
               className={`flex aspect-square items-center justify-center rounded-md ${estilo} ${esHoy}`}
             >
               {Number(dia.slice(8))}
@@ -78,7 +80,74 @@ function mover(mes: string, delta: number): string {
 
 // `vivo`: días ocupados leídos en vivo de los calendarios (como /calendario).
 // Si una cabaña no se pudo leer, se usa lo guardado en Airtable.
-export default function ResumenMesVista({ s, hoy, vivo }: { s: ResumenMes; hoy: string; vivo: CabinMonth[] }) {
+// Reservas con ingreso en los últimos 3 días que todavía no se marcaron como pagadas.
+function PorCobrar({ s, marcarPagada }: { s: ResumenMes; marcarPagada: (form: FormData) => Promise<void> }) {
+  const fecha = (f: string) => `${ddmm(f)}/${f.slice(0, 4)}`;
+  return (
+    <div className={tarjeta}>
+      <p className={titulo}>Por cobrar: ingresos de los últimos 3 días sin marcar como pagados ({s.porCobrar.length})</p>
+      <div className="mt-3 overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-valle-dark/70">
+            <tr>
+              <th className="py-2 pr-3">Cabaña</th>
+              <th className="pr-3">Huésped</th>
+              <th className="pr-3">Fechas</th>
+              <th className="pr-3">Noches</th>
+              <th className="pr-3">Total (aprox.)</th>
+              <th className="pr-3">Recibido</th>
+              <th className="pr-3">Estado</th>
+              <th className="pr-3">Notas del calendario</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {s.porCobrar.map((r) => (
+              <tr key={r.uid} className="border-t border-valle-sand/40 align-top">
+                <td className="py-2 pr-3">{NOMBRE[r.cabana]}</td>
+                <td className="pr-3">{r.huesped || <span className="text-valle-dark/50">{r.origen}</span>}</td>
+                <td className="whitespace-nowrap pr-3">{fecha(r.checkIn)} → {fecha(r.checkOut)}</td>
+                <td className="pr-3">{r.noches}</td>
+                <td className="pr-3">{pesos(r.precio)}</td>
+                <td className="pr-3">{pesos(r.recibido)}</td>
+                <td className="pr-3">{r.estado}</td>
+                <td className="max-w-xs whitespace-pre-line pr-3 text-xs text-valle-dark/80">{r.descripcion || '—'}</td>
+                <td className="py-1">
+                  {r.id && (
+                    <form action={marcarPagada}>
+                      <input type="hidden" name="id" value={r.id} />
+                      <input type="hidden" name="mes" value={s.mes} />
+                      <button className="rounded-full bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
+                        Pagada
+                      </button>
+                    </form>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {s.porCobrar.length === 0 && (
+              <tr>
+                <td colSpan={9} className="py-4 text-center text-valle-dark/60">No hay reservas pendientes de cobro.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+export default function ResumenMesVista({
+  s,
+  hoy,
+  vivo,
+  marcarPagada,
+}: {
+  s: ResumenMes;
+  hoy: string;
+  vivo: CabinMonth[];
+  marcarPagada: (form: FormData) => Promise<void>;
+}) {
   const cal = Object.fromEntries(
     (['cabana1', 'cabana2'] as const).map((c) => {
       const busy = vivo.find((v) => v.id === c)?.busyNights;
@@ -105,6 +174,8 @@ export default function ResumenMesVista({ s, hoy, vivo }: { s: ResumenMes; hoy: 
           </Link>
         )}
       </div>
+
+      <PorCobrar s={s} marcarPagada={marcarPagada} />
 
       <div className="grid gap-4 md:grid-cols-3">
         <div className={tarjeta}>

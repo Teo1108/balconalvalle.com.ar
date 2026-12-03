@@ -21,7 +21,7 @@ import {
   resumenPreReservas,
 } from '@/lib/facturacion/analisis';
 import { leerGastos, leerRegistroPreReservas } from '@/lib/facturacion/datos-analisis';
-import { agregarGasto, emitirRecibo, salir } from './acciones';
+import { agregarGasto, emitirRecibo, marcarPagada, salir } from './acciones';
 
 const PESTANAS = [
   ['resumen', 'Resumen'],
@@ -129,11 +129,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
 
       {searchParams.error && (
         <p className="rounded-lg bg-red-100 px-4 py-2 text-red-800">
-          {searchParams.error === 'gasto' ? 'No se pudo guardar el gasto: revisá los datos.' : 'No se pudo emitir el recibo: revisá el monto y la fecha.'}
+          {searchParams.error === 'gasto'
+            ? 'No se pudo guardar el gasto: revisá los datos.'
+            : searchParams.error === 'pagada'
+              ? 'No se pudo marcar la reserva como pagada.'
+              : 'No se pudo emitir el recibo: revisá el monto y la fecha.'}
         </p>
       )}
 
-      {resumen && <ResumenMesVista s={resumen} hoy={hoy} vivo={vivo} />}
+      {resumen && <ResumenMesVista s={resumen} hoy={hoy} vivo={vivo} marcarPagada={marcarPagada} />}
 
       {tab === 'calendario' && (
         <CalendarioAdmin

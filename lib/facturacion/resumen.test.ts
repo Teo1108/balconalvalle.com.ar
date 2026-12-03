@@ -99,6 +99,35 @@ describe('resumenDelMes', () => {
   });
 });
 
+describe('reservas por cobrar', () => {
+  const recibo = (reservaUid: string, recibido: number) => ({
+    numero: '1', fecha: '2027-03-10', huesped: '', cabana: 'cabana1' as const, checkIn: '', checkOut: '', total: 0, recibido, reservaUid,
+  });
+
+  it('lista las no pagadas con ingreso entre hace 3 días y hoy, con lo recibido', () => {
+    const reservas = ['2027-03-07', '2027-03-08', '2027-03-11', '2027-03-12'].map((d, i) => r({ uid: `c${i}`, checkIn: d, checkOut: '2027-03-15' }));
+    const s = resumenDelMes(base({ reservas, recibos: [recibo('c1', 50000)] }));
+    expect(s.porCobrar.map((p) => [p.uid, p.recibido])).toEqual([['c1', 50000], ['c2', 0]]);
+  });
+
+  it('no muestra las pagadas ni las canceladas', () => {
+    const s = resumenDelMes(base({
+      reservas: [r({ uid: 'p', checkIn: '2027-03-10', pagada: true }), r({ uid: 'x', checkIn: '2027-03-10', estado: 'Cancelada' })],
+    }));
+    expect(s.porCobrar).toEqual([]);
+  });
+
+  it('la lista es siempre respecto de hoy, aunque se mire otro mes', () => {
+    const s = resumenDelMes(base({ reservas: [r({ uid: 'c', checkIn: '2027-03-10' })] }), '2027-05');
+    expect(s.porCobrar.map((p) => p.uid)).toEqual(['c']);
+  });
+
+  it('marca las noches de las reservas pagadas', () => {
+    const s = resumenDelMes(base({ reservas: [r({ uid: 'p', pagada: true }), r({ uid: 'n', cabana: 'cabana2' })] }));
+    expect(s.nochesPagadas).toEqual({ cabana1: ['2027-03-10', '2027-03-11', '2027-03-12'], cabana2: [] });
+  });
+});
+
 describe('libresRestantes', () => {
   const ocupadas = new Set(['2027-03-05', '2027-03-20', '2027-03-21']);
   it('cuenta desde hoy hasta fin de mes las noches no ocupadas', () => {

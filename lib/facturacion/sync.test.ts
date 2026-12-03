@@ -157,3 +157,22 @@ describe('montos reales cargados a mano', () => {
     expect([f.montoArs, f.montoUsd]).toEqual([178000, 52.51]);
   });
 });
+
+describe('reserva pagada', () => {
+  it('lee la casilla Pagada de Airtable', () => {
+    expect(filaDesdeAirtable({ id: 'r', fields: { UID: 'u', Pagada: true } }).pagada).toBe(true);
+    expect(filaDesdeAirtable({ id: 'r', fields: { UID: 'u' } }).pagada).toBeUndefined();
+  });
+
+  it('la sincronización no escribe la casilla Pagada', () => {
+    const plan = planificarSync(
+      [{ id: 'rec1', uid: 'u1', cabana: 'cabana1', origen: 'Google', huesped: 'Viejo', checkIn: '2027-03-10', checkOut: '2027-03-12', noches: 2, precio: 0, estado: 'Futura', pagada: true }],
+      [{ uid: 'u1', cabana: 'cabana1', origen: 'Google', summary: 'Nuevo', start: '2027-03-10', end: '2027-03-12' }],
+      '2027-03-01',
+      [{ temporada: 'Media', meses: [3], precioNoche: 1 }],
+      [],
+    );
+    expect(plan.actualizar).toHaveLength(1);
+    expect('pagada' in plan.actualizar[0]).toBe(false);
+  });
+});
