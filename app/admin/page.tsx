@@ -11,6 +11,7 @@ import type { CabinId } from '@/lib/disponibilidad';
 import { getMonthAvailability, todayAR } from '@/lib/disponibilidad';
 import { leerPreReservas, leerRecibos, reservasParaRecibo } from '@/lib/facturacion/recibos';
 import { armarReporte, type Agrupacion } from '@/lib/facturacion/reporte';
+import { conPrecioDeNota } from '@/lib/facturacion/precio-nota';
 import { leerReservas, leerTarifas } from '@/lib/facturacion/sync';
 import {
   anticipacionPorTemporada,
@@ -65,7 +66,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
       : { year: +hoy.slice(0, 4), month: +hoy.slice(5, 7) };
 
   const [reservas, preReservas, recibos, tarifas, registroPreReservas, gastos] = await Promise.all([
-    leerReservas(),
+    leerReservas().then(conPrecioDeNota),
     leerPreReservas(),
     leerRecibos(),
     leerTarifas(),

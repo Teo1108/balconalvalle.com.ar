@@ -5,6 +5,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { todayAR } from '@/lib/disponibilidad';
 import { leerGastos, leerRegistroPreReservas } from '@/lib/facturacion/datos-analisis';
 import { leerPreReservas, leerRecibos } from '@/lib/facturacion/recibos';
+import { conPrecioDeNota } from '@/lib/facturacion/precio-nota';
 import { leerReservas, leerTarifas } from '@/lib/facturacion/sync';
 import { manejarMensaje, type Datos } from '@/lib/mcp/servidor';
 
@@ -20,7 +21,7 @@ function secretoValido(recibido: string): boolean {
 
 async function cargarDatos(): Promise<Datos> {
   const [reservas, preReservas, recibos, tarifas, registroPreReservas, gastos] = await Promise.all([
-    leerReservas(),
+    leerReservas().then(conPrecioDeNota),
     leerPreReservas(),
     leerRecibos(),
     leerTarifas(),

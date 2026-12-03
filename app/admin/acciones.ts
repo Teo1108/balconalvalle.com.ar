@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { COOKIE_SESION, sesionValida } from '@/lib/admin-auth';
 import { actualizar, crear, TABLAS } from '@/lib/facturacion/airtable';
 import { leerRecibos, siguienteNumero } from '@/lib/facturacion/recibos';
+import { conPrecioDeNota } from '@/lib/facturacion/precio-nota';
 import { leerReservas } from '@/lib/facturacion/sync';
 import { CATEGORIAS_GASTO } from '@/lib/facturacion/analisis';
 import { guardarGasto } from '@/lib/facturacion/datos-analisis';
@@ -22,7 +23,7 @@ export async function emitirRecibo(form: FormData) {
     redirect('/admin?tab=recibos&error=recibo');
   }
 
-  const [reservas, recibos] = await Promise.all([leerReservas(), leerRecibos()]);
+  const [reservas, recibos] = await Promise.all([leerReservas().then(conPrecioDeNota), leerRecibos()]);
   const reserva = reservas.find((r) => r.uid === uid);
   if (!reserva) redirect('/admin?tab=recibos&error=reserva');
 
