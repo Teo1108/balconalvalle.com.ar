@@ -27,10 +27,19 @@ export default function EllieHeroPanel() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, partialTranscript]);
 
+  // Al terminar de responder Ellie, el cursor vuelve al campo para seguir escribiendo.
+  const inputRef = useRef<HTMLInputElement>(null);
+  const pensabaAntes = useRef(false);
+  useEffect(() => {
+    if (pensabaAntes.current && !isThinking) inputRef.current?.focus();
+    pensabaAntes.current = isThinking;
+  }, [isThinking]);
+
   const handleSendChat = () => {
     if (!chatInput.trim()) return;
     sendMessage(chatInput);
     setChatInput('');
+    inputRef.current?.focus(); // si se envió con el botón, el foco vuelve al campo
   };
 
   return (
@@ -135,11 +144,15 @@ export default function EllieHeroPanel() {
             {(mode === 'chat' || mode === 'voice') && (
               <div className="flex gap-2 mb-3">
                 <input
+                  ref={inputRef}
                   type="text"
                   placeholder={mode === 'voice' ? 'Escribí acá tu nombre, celular, mail…' : 'Escribí tu mensaje...'}
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
-                  disabled={isThinking || callStatus !== 'active'}
+                  // Mientras Ellie piensa: solo lectura (deshabilitarlo le sacaba el foco).
+                  readOnly={isThinking}
+                  aria-busy={isThinking}
+                  disabled={callStatus !== 'active'}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' && !isThinking && callStatus === 'active') {
                       handleSendChat();
