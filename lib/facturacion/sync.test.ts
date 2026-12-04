@@ -183,3 +183,17 @@ describe('datos editados desde /admin', () => {
     expect(f.personas).toBe(3);
   });
 });
+
+describe('huésped de Booking completado por mail', () => {
+  it('la sincronización no borra el nombre (el calendario de Booking no lo trae)', () => {
+    const plan = planificarSync(
+      [{ id: 'rec1', uid: 'b1', cabana: 'cabana1', origen: 'Booking', huesped: 'Walther Ortega', checkIn: '2027-03-10', checkOut: '2027-03-12', noches: 2, precio: 2, estado: 'Futura' }],
+      [{ uid: 'b1', cabana: 'cabana1', origen: 'Booking', summary: 'CLOSED - Not available', start: '2027-03-10', end: '2027-03-13' }],
+      '2027-03-01',
+      [{ temporada: 'Media', meses: [3], precioNoche: 1 }],
+      [],
+    );
+    expect(plan.actualizar).toHaveLength(1);
+    expect(plan.actualizar[0].huesped).toBe('Walther Ortega');
+  });
+});

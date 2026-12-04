@@ -94,8 +94,10 @@ export function planificarSync(
       continue;
     }
     if (fila.estado !== 'Futura') continue;
-    const nueva = vigentes.get(fila.uid);
-    if (nueva) {
+    const delCalendario = vigentes.get(fila.uid);
+    if (delCalendario) {
+      // Booking y Despegar no traen nombre: se conserva el que se completó (mail de llegadas o a mano).
+      const nueva = { ...delCalendario, huesped: delCalendario.huesped || fila.huesped };
       if (CAMPOS_COMPARADOS.some((k) => fila[k] !== nueva[k])) aActualizar.push({ ...nueva, id: fila.id });
     } else if (fila.checkOut <= hoy) {
       aActualizar.push({ ...fila, estado: 'Realizada' });
