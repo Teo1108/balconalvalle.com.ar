@@ -558,7 +558,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                 <th className="pr-3">Total (aprox.)</th>
                 <th className="pr-3">Recibido</th>
                 <th className="pr-3">Notas del calendario</th>
-                <th>Emitir recibo</th>
+                <th>Seña</th>
               </tr>
             </thead>
             <tbody>
@@ -575,7 +575,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                       <input type="hidden" name="reservaUid" value={r.uid} />
                       <input name="recibido" type="number" min="1" required placeholder="Monto" className="w-28 rounded-lg border px-2 py-1" />
                       <input name="fecha" type="date" required defaultValue={hoy} className="rounded-lg border px-2 py-1" />
-                      <button className="rounded-full bg-valle-dark px-3 py-1 text-valle-cream">Emitir</button>
+                      <button className="rounded-full bg-valle-dark px-3 py-1 text-valle-cream">Seña</button>
                     </form>
                   </td>
                 </tr>
@@ -592,7 +592,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
 
       {recibos.length > 0 && (
         <section className="rounded-2xl bg-white p-4 shadow">
-          <h2 className="mb-4 text-xl font-bold">Recibos emitidos</h2>
+          <h2 className="mb-4 text-xl font-bold">Recibos (señas y saldos)</h2>
           <ul className="space-y-1 text-sm">
             {[...recibos].sort((a, b) => b.numero.localeCompare(a.numero)).map((r) => (
               <li key={r.numero}>

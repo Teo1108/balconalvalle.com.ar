@@ -4,7 +4,8 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { COOKIE_SESION, sesionValida } from '@/lib/admin-auth';
 import { actualizar, crear, TABLAS } from '@/lib/facturacion/airtable';
-import { leerRecibos, siguienteNumero } from '@/lib/facturacion/recibos';
+import { todayAR } from '@/lib/disponibilidad';
+import { leerRecibos, saldoDeReserva, siguienteNumero } from '@/lib/facturacion/recibos';
 import { conPrecioDeNota } from '@/lib/facturacion/precio-nota';
 import { leerReservas } from '@/lib/facturacion/sync';
 import { CATEGORIAS_GASTO } from '@/lib/facturacion/analisis';
@@ -63,13 +64,36 @@ export async function agregarGasto(form: FormData) {
   redirect('/admin?tab=gastos');
 }
 
-// Marca una reserva como pagada (casilla "Pagada" en Reservas calendario).
+// Marca una reserva como pagada (casilla "Pagada" en Reservas calendario) y
+// registra el saldo (total menos la seña) como un recibo con fecha de hoy.
 export async function marcarPagada(form: FormData) {
   await exigirSesion();
   const id = String(form.get('id') ?? '');
   const mes = String(form.get('mes') ?? '');
   const volver = /^\d{4}-\d{2}$/.test(mes) ? `/admin?tab=resumen&mes=${mes}` : '/admin?tab=resumen';
   if (!/^rec[A-Za-z0-9]{14}$/.test(id)) redirect(`${volver}&error=pagada`);
+
+  const [reservas, recibos] = await Promise.all([leerReservas().then(conPrecioDeNota), leerRecibos()]);
+  const reserva = reservas.find((r) => r.id === id);
+  if (!reserva) redirect(`${volver}&error=pagada`);
+  if (reserva.pagada) redirect(volver); // doble clic: no duplica el recibo
+
+  const saldo = saldoDeReserva(reserva, recibos);
+  if (saldo > 0) {
+    await crear(TABLAS.recibos, [
+      {
+        'Número': siguienteNumero(recibos.map((r) => r.numero)),
+        Fecha: todayAR(),
+        'Huésped': reserva.huesped || `Huésped de ${reserva.origen}`,
+        'Cabaña': reserva.cabana,
+        'Check-in': reserva.checkIn,
+        'Check-out': reserva.checkOut,
+        'Total (ARS)': reserva.precio,
+        'Monto recibido (ARS)': saldo,
+        'Reserva UID': reserva.uid,
+      },
+    ]);
+  }
   await actualizar(TABLAS.reservas, [{ id, fields: { Pagada: true } }]);
   redirect(volver);
 }

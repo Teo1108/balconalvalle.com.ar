@@ -105,3 +105,9 @@ export function reservasParaRecibo(reservas: FilaReserva[], recibos: FilaRecibo[
     })
     .sort((a, b) => a.checkOut.localeCompare(b.checkOut));
 }
+
+// Lo que falta pagar de una reserva: total menos las señas/pagos ya registrados.
+export function saldoDeReserva(reserva: { uid: string; precio: number }, recibos: FilaRecibo[]): number {
+  const pagado = recibos.filter((r) => r.reservaUid === reserva.uid).reduce((s, r) => s + r.recibido, 0);
+  return Math.max(0, reserva.precio - pagado);
+}

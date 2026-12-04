@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reciboDesdeAirtable, siguienteNumero } from './recibos';
+import { reciboDesdeAirtable, saldoDeReserva, siguienteNumero } from './recibos';
 
 describe('recibos', () => {
   it('el primer recibo es REC-0001', () => {
@@ -68,5 +68,17 @@ describe('preReservasDesdeIcs', () => {
     expect(preReservasDesdeIcs(ics, 'cabana2')).toEqual([
       { eventId: 'pre1@google.com', cabana: 'cabana2', checkIn: '2027-03-10', checkOut: '2027-03-12' },
     ]);
+  });
+});
+
+describe('saldoDeReserva', () => {
+  const rec = (reservaUid: string, recibido: number) => ({
+    numero: 'REC-0001', fecha: '2027-03-01', huesped: '', cabana: 'cabana1' as const, checkIn: '', checkOut: '', total: 0, recibido, reservaUid,
+  });
+  it('es el total menos las señas de esa reserva', () => {
+    expect(saldoDeReserva({ uid: 'a', precio: 179700 }, [rec('a', 20000), rec('b', 5000)])).toBe(159700);
+  });
+  it('nunca es negativo', () => {
+    expect(saldoDeReserva({ uid: 'a', precio: 10000 }, [rec('a', 20000)])).toBe(0);
   });
 });
