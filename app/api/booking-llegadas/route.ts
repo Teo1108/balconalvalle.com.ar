@@ -3,7 +3,7 @@
 // reservas de Booking. Misma clave que la sincronización diaria.
 import { timingSafeEqual } from 'node:crypto';
 import { actualizar, TABLAS } from '@/lib/facturacion/airtable';
-import { parsearLlegadas, planificarHuespedesBooking } from '@/lib/facturacion/booking-mail';
+import { cabanaDelMail, parsearLlegadas, planificarHuespedesBooking } from '@/lib/facturacion/booking-mail';
 import { leerReservas } from '@/lib/facturacion/sync';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +28,7 @@ export async function POST(req: Request) {
   }
   try {
     const llegadas = parsearLlegadas(texto);
-    const plan = planificarHuespedesBooking(await leerReservas(), llegadas);
+    const plan = planificarHuespedesBooking(await leerReservas(), llegadas, cabanaDelMail(texto));
     await actualizar(TABLAS.reservas, plan.actualizar.map((a) => ({ id: a.id, fields: { 'Huésped': a.huesped } })));
     const resumen = { leidas: llegadas.length, completadas: plan.actualizar.length, ambiguas: plan.ambiguas, sinReserva: plan.sinReserva };
     console.log('[booking-llegadas]', resumen);

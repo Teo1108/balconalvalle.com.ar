@@ -2,6 +2,7 @@
 // tomorrow's arrival date"). Es el único mail de Booking que trae el nombre
 // del huésped; con él se completa "Huésped" de las reservas de Booking, que
 // por el calendario llegan sin nombre.
+import type { CabinId } from '@/lib/disponibilidad';
 import type { FilaReserva } from './sync';
 
 export type LlegadaBooking = { reserva: string; huesped: string; checkIn: string; checkOut: string };
@@ -33,18 +34,32 @@ export function parsearLlegadas(texto: string): LlegadaBooking[] {
   return lista;
 }
 
-// Busca la reserva de Booking con esas mismas fechas. Si hay más de una (las
-// dos cabañas), no adivina: queda para cargar a mano.
+// Cada cabaña es un aviso distinto en Booking; el nombre del aviso aparece en el mail.
+export function cabanaDelMail(texto: string): CabinId | undefined {
+  const plano = texto.replace(/\s+/g, ' ').toLowerCase();
+  if (plano.includes('preciosa casa con terraza')) return 'cabana2';
+  if (plano.includes('balcon al valle grande') || plano.includes('balcón al valle grande')) return 'cabana1';
+  return undefined;
+}
+
+// Busca la reserva de Booking con esas mismas fechas (y de esa cabaña, si el
+// mail la dice). Si hay más de una, no adivina: queda para cargar a mano.
 export function planificarHuespedesBooking(
   reservas: FilaReserva[],
   llegadas: LlegadaBooking[],
+  cabana?: CabinId,
 ): { actualizar: Array<{ id: string; huesped: string }>; ambiguas: string[]; sinReserva: string[] } {
   const actualizar: Array<{ id: string; huesped: string }> = [];
   const ambiguas: string[] = [];
   const sinReserva: string[] = [];
   for (const l of llegadas) {
     const candidatas = reservas.filter(
-      (r) => r.origen === 'Booking' && r.estado !== 'Cancelada' && r.checkIn === l.checkIn && r.checkOut === l.checkOut,
+      (r) =>
+        r.origen === 'Booking' &&
+        r.estado !== 'Cancelada' &&
+        (!cabana || r.cabana === cabana) &&
+        r.checkIn === l.checkIn &&
+        r.checkOut === l.checkOut,
     );
     if (candidatas.length === 0) sinReserva.push(l.reserva);
     else if (candidatas.length > 1) ambiguas.push(l.reserva);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsearLlegadas, planificarHuespedesBooking } from './booking-mail';
+import { cabanaDelMail, parsearLlegadas, planificarHuespedesBooking } from './booking-mail';
 import type { FilaReserva } from './sync';
 
 // Texto real (plano) del resumen diario de llegadas de Booking.
@@ -67,5 +67,26 @@ describe('planificarHuespedesBooking', () => {
 
   it('informa las llegadas sin reserva en Airtable', () => {
     expect(planificarHuespedesBooking([], [llegada]).sinReserva).toEqual(['6799083213']);
+  });
+});
+
+describe('cabaña según el aviso de Booking del mail', () => {
+  it('Preciosa Casa con Terraza es la Cabaña 2', () => {
+    expect(cabanaDelMail('Reservations ... for Preciosa Casa con Terraza al Valle Grande, San Rafael Mendoza de 1 a 5 Personas')).toBe('cabana2');
+  });
+  it('Balcon al Valle Grande es la Cabaña 1', () => {
+    expect(cabanaDelMail(MAIL)).toBe('cabana1');
+  });
+  it('sin nombre conocido no se sabe', () => {
+    expect(cabanaDelMail('hola')).toBeUndefined();
+  });
+
+  it('con la cabaña del mail se resuelve aunque las dos tengan las mismas fechas', () => {
+    const r = (id: string, cabana: 'cabana1' | 'cabana2'): FilaReserva => ({
+      id, uid: id, cabana, origen: 'Booking', huesped: '', checkIn: '2026-11-20', checkOut: '2026-11-21', noches: 1, precio: 0, estado: 'Futura',
+    });
+    const llegada = { reserva: '6799083213', huesped: 'Walther Ortega', checkIn: '2026-11-20', checkOut: '2026-11-21' };
+    const plan = planificarHuespedesBooking([r('rec1', 'cabana1'), r('rec2', 'cabana2')], [llegada], 'cabana2');
+    expect(plan.actualizar).toEqual([{ id: 'rec2', huesped: 'Walther Ortega' }]);
   });
 });

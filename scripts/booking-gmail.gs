@@ -26,7 +26,8 @@ function procesarLlegadas() {
   const etiqueta = GmailApp.getUserLabelByName(ETIQUETA) || GmailApp.createLabel(ETIQUETA);
 
   GmailApp.search(BUSQUEDA, 0, 20).forEach((hilo) => {
-    const texto = hilo.getMessages().map((m) => m.getPlainBody()).join('\n');
+    // El asunto lleva el nombre del aviso de Booking, que dice de qué cabaña es.
+    const texto = hilo.getMessages().map((m) => m.getSubject() + '\n' + m.getPlainBody()).join('\n');
     const res = UrlFetchApp.fetch(URL_WEB, {
       method: 'post',
       contentType: 'application/json',
