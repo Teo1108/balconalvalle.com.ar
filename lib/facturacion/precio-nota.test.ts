@@ -42,3 +42,14 @@ describe('conPrecioDeNota', () => {
     expect(conPrecioDeNota([r({ descripcion: 'pago 94900 pesos' }), r({})]).map((x) => x.precio)).toEqual([209700, 209700]);
   });
 });
+
+describe('Total real cargado en /admin', () => {
+  const r = (p: Partial<FilaReserva>): FilaReserva => ({
+    uid: 'u', cabana: 'cabana2', origen: 'Google', huesped: 'X', checkIn: '2026-11-06', checkOut: '2026-11-09',
+    noches: 3, precio: 209700, estado: 'Realizada', ...p,
+  });
+  it('manda sobre la nota y la tarifa', () => {
+    const [x] = conPrecioDeNota([r({ totalReal: 150000, descripcion: '59900 x noche' })]);
+    expect(x.precio).toBe(150000);
+  });
+});

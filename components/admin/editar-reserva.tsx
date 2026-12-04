@@ -1,0 +1,43 @@
+// Botón "Modificar" de una reserva: personas, total real y seña.
+import type { FilaReserva } from '@/lib/facturacion/sync';
+
+const campo = 'mt-0.5 block w-full rounded-lg border border-valle-sand/60 bg-white px-2 py-1 text-sm';
+
+export default function EditarReserva({
+  r,
+  sena,
+  volver,
+  accion,
+}: {
+  r: FilaReserva;
+  sena: number;
+  volver: string;
+  accion: (form: FormData) => Promise<void>;
+}) {
+  if (!r.id) return null;
+  return (
+    <details className="relative">
+      <summary className="cursor-pointer list-none rounded-full bg-valle-sand/60 px-3 py-1.5 text-center text-xs font-semibold text-valle-dark hover:bg-valle-sand">
+        Modificar
+      </summary>
+      <form action={accion} className="absolute right-0 z-10 mt-2 w-60 space-y-2 rounded-xl bg-valle-cream p-3 text-xs text-valle-dark shadow-lg ring-1 ring-valle-sand/60">
+        <input type="hidden" name="id" value={r.id} />
+        <input type="hidden" name="volver" value={volver} />
+        <label className="block">
+          Personas
+          <input name="personas" type="number" min="0" defaultValue={r.personas ?? ''} className={campo} />
+        </label>
+        <label className="block">
+          Total (ARS)
+          <input name="total" type="number" min="0" defaultValue={r.totalReal ?? ''} placeholder={String(r.precio)} className={campo} />
+          <span className="text-[11px] text-valle-dark/60">Vacío: usa el precio de la nota o la tarifa.</span>
+        </label>
+        <label className="block">
+          Seña (ARS)
+          <input name="sena" type="number" min="0" defaultValue={sena || ''} className={campo} />
+        </label>
+        <button className="w-full rounded-full bg-valle-brown py-1.5 font-semibold text-valle-cream">Guardar</button>
+      </form>
+    </details>
+  );
+}

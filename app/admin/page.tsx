@@ -22,7 +22,8 @@ import {
   resumenPreReservas,
 } from '@/lib/facturacion/analisis';
 import { leerGastos, leerRegistroPreReservas } from '@/lib/facturacion/datos-analisis';
-import { agregarGasto, emitirRecibo, marcarPagada, salir } from './acciones';
+import EditarReserva from '@/components/admin/editar-reserva';
+import { agregarGasto, emitirRecibo, marcarPagada, modificarReserva, salir } from './acciones';
 
 const PESTANAS = [
   ['resumen', 'Resumen'],
@@ -81,6 +82,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
     .filter((r) => r.estado !== 'Cancelada' && (!cabana || r.cabana === cabana) && r.checkIn <= hasta && r.checkOut > desde)
     .sort((a, b) => a.checkIn.localeCompare(b.checkIn));
   const recibidoPorReserva = (uid: string) => recibos.filter((r) => r.reservaUid === uid).reduce((s, r) => s + r.recibido, 0);
+  // Seña: el primer recibo de la reserva (los siguientes son saldos).
+  const senaDe = (uid: string) =>
+    recibos.filter((r) => r.reservaUid === uid).sort((a, b) => a.numero.localeCompare(b.numero))[0]?.recibido ?? 0;
 
   const cabanasVistas: CabinId[] = cabana ? [cabana] : ['cabana1', 'cabana2'];
   const ocupacion = ocupacionPorMes({ reservas, desde, hasta, cabana, agrupacion });
@@ -134,11 +138,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
             ? 'No se pudo guardar el gasto: revisá los datos.'
             : searchParams.error === 'pagada'
               ? 'No se pudo marcar la reserva como pagada.'
+              : searchParams.error === 'modificar'
+                ? 'No se pudo modificar la reserva: revisá que los números sean válidos.'
               : 'No se pudo emitir el recibo: revisá el monto y la fecha.'}
         </p>
       )}
 
-      {resumen && <ResumenMesVista s={resumen} hoy={hoy} vivo={vivo} marcarPagada={marcarPagada} />}
+      {resumen && <ResumenMesVista s={resumen} hoy={hoy} vivo={vivo} marcarPagada={marcarPagada} modificar={modificarReserva} />}
 
       {tab === 'calendario' && (
         <CalendarioAdmin
@@ -213,10 +219,12 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                 <th className="pr-3">Huésped</th>
                 <th className="pr-3">Fechas</th>
                 <th className="pr-3">Noches</th>
-                <th className="pr-3">Total (aprox.)</th>
+                <th className="pr-3">Personas</th>
+                <th className="pr-3">Total</th>
                 <th className="pr-3">Recibido</th>
                 <th className="pr-3">Estado</th>
-                <th>Notas del calendario</th>
+                <th className="pr-3">Notas del calendario</th>
+                <th />
               </tr>
             </thead>
             <tbody>
@@ -226,15 +234,19 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                   <td className="pr-3">{r.huesped || <span className="text-valle-dark/50">{r.origen}</span>}</td>
                   <td className="whitespace-nowrap pr-3">{ddmm(r.checkIn)}/{r.checkIn.slice(0, 4)} → {ddmm(r.checkOut)}/{r.checkOut.slice(0, 4)}</td>
                   <td className="pr-3">{r.noches}</td>
+                  <td className="pr-3">{r.personas ?? '—'}</td>
                   <td className="pr-3">{pesos(r.precio)}</td>
                   <td className="pr-3">{pesos(recibidoPorReserva(r.uid))}</td>
                   <td className="pr-3">{r.estado}</td>
-                  <td className="max-w-xs whitespace-pre-line text-xs text-valle-dark/80">{r.descripcion || '—'}</td>
+                  <td className="max-w-xs whitespace-pre-line pr-3 text-xs text-valle-dark/80">{r.descripcion || '—'}</td>
+                  <td className="py-1">
+                    <EditarReserva r={r} sena={senaDe(r.uid)} volver={urlTab('facturacion')} accion={modificarReserva} />
+                  </td>
                 </tr>
               ))}
               {reservasDelPeriodo.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="py-6 text-center text-valle-dark/60">No hay reservas en este período.</td>
+                  <td colSpan={10} className="py-6 text-center text-valle-dark/60">No hay reservas en este período.</td>
                 </tr>
               )}
             </tbody>

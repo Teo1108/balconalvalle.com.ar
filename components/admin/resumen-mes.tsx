@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { CabinId, CabinMonth } from '@/lib/disponibilidad';
 import { fechasEntre } from '@/lib/facturacion/indicadores';
 import { libresRestantes, type ResumenMes } from '@/lib/facturacion/resumen';
+import EditarReserva from './editar-reserva';
 import { BarrasPorCabana, LineaAcumulada } from './graficos-resumen';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -78,10 +79,10 @@ function mover(mes: string, delta: number): string {
   return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
 }
 
-// `vivo`: días ocupados leídos en vivo de los calendarios (como /calendario).
-// Si una cabaña no se pudo leer, se usa lo guardado en Airtable.
 // Reservas con ingreso en los últimos 3 días que todavía no se marcaron como pagadas.
-function PorCobrar({ s, marcarPagada }: { s: ResumenMes; marcarPagada: (form: FormData) => Promise<void> }) {
+type Accion = (form: FormData) => Promise<void>;
+
+function PorCobrar({ s, marcarPagada, modificar }: { s: ResumenMes; marcarPagada: Accion; modificar: Accion }) {
   const fecha = (f: string) => `${ddmm(f)}/${f.slice(0, 4)}`;
   return (
     <div className={tarjeta}>
@@ -94,7 +95,8 @@ function PorCobrar({ s, marcarPagada }: { s: ResumenMes; marcarPagada: (form: Fo
               <th className="pr-3">Huésped</th>
               <th className="pr-3">Fechas</th>
               <th className="pr-3">Noches</th>
-              <th className="pr-3">Total (aprox.)</th>
+              <th className="pr-3">Personas</th>
+              <th className="pr-3">Total</th>
               <th className="pr-3">Seña (ARS)</th>
               <th className="pr-3">Estado</th>
               <th className="pr-3">Notas del calendario</th>
@@ -108,11 +110,13 @@ function PorCobrar({ s, marcarPagada }: { s: ResumenMes; marcarPagada: (form: Fo
                 <td className="pr-3">{r.huesped || <span className="text-valle-dark/50">{r.origen}</span>}</td>
                 <td className="whitespace-nowrap pr-3">{fecha(r.checkIn)} → {fecha(r.checkOut)}</td>
                 <td className="pr-3">{r.noches}</td>
+                <td className="pr-3">{r.personas ?? '—'}</td>
                 <td className="pr-3">{pesos(r.precio)}</td>
                 <td className="pr-3">{pesos(r.recibido)}</td>
                 <td className="pr-3">{r.estado}</td>
                 <td className="max-w-xs whitespace-pre-line pr-3 text-xs text-valle-dark/80">{r.descripcion || '—'}</td>
-                <td className="py-1">
+                <td className="flex gap-2 py-1">
+                  <EditarReserva r={r} sena={r.recibido} volver={`/admin?tab=resumen&mes=${s.mes}`} accion={modificar} />
                   {r.id && (
                     <form action={marcarPagada}>
                       <input type="hidden" name="id" value={r.id} />
@@ -127,7 +131,7 @@ function PorCobrar({ s, marcarPagada }: { s: ResumenMes; marcarPagada: (form: Fo
             ))}
             {s.porCobrar.length === 0 && (
               <tr>
-                <td colSpan={9} className="py-4 text-center text-valle-dark/60">No hay reservas pendientes de cobro.</td>
+                <td colSpan={10} className="py-4 text-center text-valle-dark/60">No hay reservas pendientes de cobro.</td>
               </tr>
             )}
           </tbody>
@@ -137,16 +141,20 @@ function PorCobrar({ s, marcarPagada }: { s: ResumenMes; marcarPagada: (form: Fo
   );
 }
 
+// `vivo`: días ocupados leídos en vivo de los calendarios (como /calendario).
+// Si una cabaña no se pudo leer, se usa lo guardado en Airtable.
 export default function ResumenMesVista({
   s,
   hoy,
   vivo,
   marcarPagada,
+  modificar,
 }: {
   s: ResumenMes;
   hoy: string;
   vivo: CabinMonth[];
-  marcarPagada: (form: FormData) => Promise<void>;
+  marcarPagada: Accion;
+  modificar: Accion;
 }) {
   const cal = Object.fromEntries(
     (['cabana1', 'cabana2'] as const).map((c) => {
@@ -175,7 +183,7 @@ export default function ResumenMesVista({
         )}
       </div>
 
-      <PorCobrar s={s} marcarPagada={marcarPagada} />
+      <PorCobrar s={s} marcarPagada={marcarPagada} modificar={modificar} />
 
       <div className="grid gap-4 md:grid-cols-3">
         <div className={tarjeta}>

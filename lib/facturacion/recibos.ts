@@ -111,3 +111,16 @@ export function saldoDeReserva(reserva: { uid: string; precio: number }, recibos
   const pagado = recibos.filter((r) => r.reservaUid === reserva.uid).reduce((s, r) => s + r.recibido, 0);
   return Math.max(0, reserva.precio - pagado);
 }
+
+// Cambiar la seña de una reserva desde /admin: corrige el primer recibo (la
+// seña) o, si no hay ninguno, crea uno.
+export function planSena(
+  _uid: string,
+  monto: number,
+  recibosDeLaReserva: FilaRecibo[],
+): { crear?: true; actualizarId?: string; monto?: number } {
+  if (recibosDeLaReserva.length === 0) return monto > 0 ? { crear: true } : {};
+  const primero = recibosDeLaReserva.reduce((a, b) => (b.numero < a.numero ? b : a));
+  if (primero.recibido === monto || !primero.id) return {};
+  return { actualizarId: primero.id, monto };
+}

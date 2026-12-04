@@ -5,7 +5,7 @@ import { redirect } from 'next/navigation';
 import { COOKIE_SESION, sesionValida } from '@/lib/admin-auth';
 import { actualizar, crear, TABLAS } from '@/lib/facturacion/airtable';
 import { todayAR } from '@/lib/disponibilidad';
-import { leerRecibos, saldoDeReserva, siguienteNumero } from '@/lib/facturacion/recibos';
+import { leerRecibos, planSena, saldoDeReserva, siguienteNumero } from '@/lib/facturacion/recibos';
 import { conPrecioDeNota } from '@/lib/facturacion/precio-nota';
 import { leerReservas } from '@/lib/facturacion/sync';
 import { CATEGORIAS_GASTO } from '@/lib/facturacion/analisis';
@@ -95,6 +95,54 @@ export async function marcarPagada(form: FormData) {
     ]);
   }
   await actualizar(TABLAS.reservas, [{ id, fields: { Pagada: true } }]);
+  redirect(volver);
+}
+
+// Modificar una reserva desde /admin: personas, total real y seña.
+// Campo vacío: personas y total se borran (vuelve a nota/tarifa); la seña no se toca.
+export async function modificarReserva(form: FormData) {
+  await exigirSesion();
+  const id = String(form.get('id') ?? '');
+  const pedido = String(form.get('volver') ?? '');
+  const volver = pedido.startsWith('/admin?') ? pedido : '/admin?tab=resumen';
+  const numero = (k: string): number | null => {
+    const v = String(form.get(k) ?? '').trim();
+    if (v === '') return null;
+    const n = Math.round(Number(v));
+    return Number.isFinite(n) && n >= 0 ? n : NaN;
+  };
+  const personas = numero('personas');
+  const total = numero('total');
+  const sena = numero('sena');
+  if (!/^rec[A-Za-z0-9]{14}$/.test(id) || [personas, total, sena].some((n) => Number.isNaN(n))) {
+    redirect(`${volver}&error=modificar`);
+  }
+
+  await actualizar(TABLAS.reservas, [{ id, fields: { Personas: personas, 'Total real (ARS)': total } }]);
+
+  if (sena !== null) {
+    const [reservas, recibos] = await Promise.all([leerReservas().then(conPrecioDeNota), leerRecibos()]);
+    const reserva = reservas.find((r) => r.id === id);
+    if (!reserva) redirect(`${volver}&error=modificar`);
+    const plan = planSena(reserva.uid, sena, recibos.filter((r) => r.reservaUid === reserva.uid));
+    if (plan.crear) {
+      await crear(TABLAS.recibos, [
+        {
+          'Número': siguienteNumero(recibos.map((r) => r.numero)),
+          Fecha: todayAR(),
+          'Huésped': reserva.huesped || `Huésped de ${reserva.origen}`,
+          'Cabaña': reserva.cabana,
+          'Check-in': reserva.checkIn,
+          'Check-out': reserva.checkOut,
+          'Total (ARS)': reserva.precio,
+          'Monto recibido (ARS)': sena,
+          'Reserva UID': reserva.uid,
+        },
+      ]);
+    } else if (plan.actualizarId) {
+      await actualizar(TABLAS.recibos, [{ id: plan.actualizarId, fields: { 'Monto recibido (ARS)': plan.monto } }]);
+    }
+  }
   redirect(volver);
 }
 

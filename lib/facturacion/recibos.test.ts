@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { reciboDesdeAirtable, saldoDeReserva, siguienteNumero } from './recibos';
+import { planSena, reciboDesdeAirtable, saldoDeReserva, siguienteNumero } from './recibos';
 
 describe('recibos', () => {
   it('el primer recibo es REC-0001', () => {
@@ -80,5 +80,23 @@ describe('saldoDeReserva', () => {
   });
   it('nunca es negativo', () => {
     expect(saldoDeReserva({ uid: 'a', precio: 10000 }, [rec('a', 20000)])).toBe(0);
+  });
+});
+
+describe('planSena', () => {
+  const rec = (numero: string, recibido: number, id = numero) => ({
+    id, numero, fecha: '2027-03-01', huesped: '', cabana: 'cabana1' as const, checkIn: '', checkOut: '', total: 0, recibido, reservaUid: 'a',
+  });
+  it('sin recibos crea uno nuevo', () => {
+    expect(planSena('a', 30000, [])).toEqual({ crear: true });
+  });
+  it('con recibos corrige el primero (la seña)', () => {
+    expect(planSena('a', 25000, [rec('REC-0009', 100000), rec('REC-0003', 30000)])).toEqual({ actualizarId: 'REC-0003', monto: 25000 });
+  });
+  it('si el monto no cambió no hace nada', () => {
+    expect(planSena('a', 30000, [rec('REC-0003', 30000)])).toEqual({});
+  });
+  it('seña 0 sin recibos no crea nada', () => {
+    expect(planSena('a', 0, [])).toEqual({});
   });
 });

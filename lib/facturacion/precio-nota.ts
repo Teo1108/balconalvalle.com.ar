@@ -17,10 +17,12 @@ export function precioNocheDeNota(nota: string): number | null {
   return n >= 1000 ? n : null;
 }
 
-// Reservas con el total recalculado desde la nota (precio por noche × noches).
+// Reservas con el total real: el cargado en /admin (Total real); si no, el de la
+// nota (precio por noche × noches); si no, queda la tarifa.
 // Solo para mostrar y calcular: la sincronización sigue guardando la tarifa.
 export function conPrecioDeNota(reservas: FilaReserva[]): FilaReserva[] {
   return reservas.map((r) => {
+    if (typeof r.totalReal === 'number') return { ...r, precio: r.totalReal };
     const porNoche = r.descripcion ? precioNocheDeNota(r.descripcion) : null;
     return porNoche && r.noches > 0 ? { ...r, precio: porNoche * r.noches } : r;
   });
