@@ -178,8 +178,8 @@ describe('reserva pagada', () => {
 });
 
 describe('datos editados desde /admin', () => {
-  it('lee Personas y Total real (ARS)', () => {
-    const f = filaDesdeAirtable({ id: 'r', fields: { UID: 'u', Personas: 3, 'Total real (ARS)': 180000 } });
-    expect([f.personas, f.totalReal]).toEqual([3, 180000]);
+  it('lee Personas', () => {
+    const f = filaDesdeAirtable({ id: 'r', fields: { UID: 'u', Personas: 3 } });
+    expect(f.personas).toBe(3);
   });
 });

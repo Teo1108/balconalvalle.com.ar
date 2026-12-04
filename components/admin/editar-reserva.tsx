@@ -1,4 +1,4 @@
-// Botón "Modificar" de una reserva: personas, total real y seña.
+// Botón "Modificar" de una reserva: personas, total (Monto ARS / USD) y seña.
 import type { FilaReserva } from '@/lib/facturacion/sync';
 
 const campo = 'mt-0.5 block w-full rounded-lg border border-valle-sand/60 bg-white px-2 py-1 text-sm';
@@ -29,8 +29,12 @@ export default function EditarReserva({
         </label>
         <label className="block">
           Total (ARS)
-          <input name="total" type="number" min="0" defaultValue={r.totalReal ?? ''} placeholder={String(r.precio)} className={campo} />
+          <input name="totalArs" type="number" min="0" defaultValue={r.montoArs ?? ''} placeholder={String(r.precio)} className={campo} />
           <span className="text-[11px] text-valle-dark/60">Vacío: usa el precio de la nota o la tarifa.</span>
+        </label>
+        <label className="block">
+          Total (USD)
+          <input name="totalUsd" type="number" min="0" step="0.01" defaultValue={r.montoUsd ?? ''} className={campo} />
         </label>
         <label className="block">
           Seña (ARS)

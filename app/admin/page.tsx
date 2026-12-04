@@ -235,7 +235,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                   <td className="whitespace-nowrap pr-3">{ddmm(r.checkIn)}/{r.checkIn.slice(0, 4)} → {ddmm(r.checkOut)}/{r.checkOut.slice(0, 4)}</td>
                   <td className="pr-3">{r.noches}</td>
                   <td className="pr-3">{r.personas ?? '—'}</td>
-                  <td className="pr-3">{pesos(r.precio)}</td>
+                  <td className="whitespace-nowrap pr-3">{pesos(r.precio)}{typeof r.montoUsd === 'number' && <span className="block text-xs text-valle-dark/70">+ US$ {r.montoUsd.toLocaleString('es-AR')}</span>}</td>
                   <td className="pr-3">{pesos(recibidoPorReserva(r.uid))}</td>
                   <td className="pr-3">{r.estado}</td>
                   <td className="max-w-xs whitespace-pre-line pr-3 text-xs text-valle-dark/80">{r.descripcion || '—'}</td>
@@ -579,7 +579,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                   <td className="py-2 pr-3">{NOMBRE_CABANA[r.cabana]}</td>
                   <td className="pr-3">{r.huesped || <span className="text-valle-dark/50">Booking</span>}</td>
                   <td className="pr-3 whitespace-nowrap">{r.checkIn} → {r.checkOut} ({r.noches} n.)</td>
-                  <td className="pr-3">{pesos(r.precio)}</td>
+                  <td className="whitespace-nowrap pr-3">{pesos(r.precio)}{typeof r.montoUsd === 'number' && <span className="block text-xs text-valle-dark/70">+ US$ {r.montoUsd.toLocaleString('es-AR')}</span>}</td>
                   <td className="pr-3">{pesos(recibidoPorReserva(r.uid))}</td>
                   <td className="max-w-xs whitespace-pre-line pr-3 text-xs text-valle-dark/80">{r.descripcion || '—'}</td>
                   <td>

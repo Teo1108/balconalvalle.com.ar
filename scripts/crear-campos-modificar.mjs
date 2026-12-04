@@ -1,5 +1,5 @@
 // Crea (una sola vez) los campos que edita el botón "Modificar" de /admin en
-// "Reservas calendario": Personas y Total real (ARS). La sincronización no los toca.
+// "Reservas calendario": Personas. El total se guarda en Monto (ARS) / Monto (USD), que ya existen.
 // Uso: node scripts/crear-campos-modificar.mjs   (lee AIRTABLE_TOKEN de .env.local)
 import { readFileSync } from 'node:fs';
 
@@ -20,9 +20,3 @@ async function crearCampo(campo) {
 }
 
 await crearCampo({ name: 'Personas', type: 'number', options: { precision: 0 }, description: 'Cargado desde /admin (Modificar).' });
-await crearCampo({
-  name: 'Total real (ARS)',
-  type: 'currency',
-  options: { precision: 0, symbol: '$' },
-  description: 'Total real cobrado, cargado desde /admin. Manda sobre el precio de la nota y la tarifa.',
-});

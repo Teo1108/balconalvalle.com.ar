@@ -98,27 +98,28 @@ export async function marcarPagada(form: FormData) {
   redirect(volver);
 }
 
-// Modificar una reserva desde /admin: personas, total real y seña.
-// Campo vacío: personas y total se borran (vuelve a nota/tarifa); la seña no se toca.
+// Modificar una reserva desde /admin: personas, total (Monto ARS / USD) y seña.
+// Campo vacío: personas y montos se borran (vuelve a nota/tarifa); la seña no se toca.
 export async function modificarReserva(form: FormData) {
   await exigirSesion();
   const id = String(form.get('id') ?? '');
   const pedido = String(form.get('volver') ?? '');
   const volver = pedido.startsWith('/admin?') ? pedido : '/admin?tab=resumen';
-  const numero = (k: string): number | null => {
-    const v = String(form.get(k) ?? '').trim();
+  const numero = (k: string, decimales = 0): number | null => {
+    const v = String(form.get(k) ?? '').trim().replace(',', '.');
     if (v === '') return null;
-    const n = Math.round(Number(v));
+    const n = Math.round(Number(v) * 10 ** decimales) / 10 ** decimales;
     return Number.isFinite(n) && n >= 0 ? n : NaN;
   };
   const personas = numero('personas');
-  const total = numero('total');
+  const totalArs = numero('totalArs');
+  const totalUsd = numero('totalUsd', 2);
   const sena = numero('sena');
-  if (!/^rec[A-Za-z0-9]{14}$/.test(id) || [personas, total, sena].some((n) => Number.isNaN(n))) {
+  if (!/^rec[A-Za-z0-9]{14}$/.test(id) || [personas, totalArs, totalUsd, sena].some((n) => Number.isNaN(n))) {
     redirect(`${volver}&error=modificar`);
   }
 
-  await actualizar(TABLAS.reservas, [{ id, fields: { Personas: personas, 'Total real (ARS)': total } }]);
+  await actualizar(TABLAS.reservas, [{ id, fields: { Personas: personas, 'Monto (ARS)': totalArs, 'Monto (USD)': totalUsd } }]);
 
   if (sena !== null) {
     const [reservas, recibos] = await Promise.all([leerReservas().then(conPrecioDeNota), leerRecibos()]);

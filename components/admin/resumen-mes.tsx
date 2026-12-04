@@ -111,7 +111,7 @@ function PorCobrar({ s, marcarPagada, modificar }: { s: ResumenMes; marcarPagada
                 <td className="whitespace-nowrap pr-3">{fecha(r.checkIn)} → {fecha(r.checkOut)}</td>
                 <td className="pr-3">{r.noches}</td>
                 <td className="pr-3">{r.personas ?? '—'}</td>
-                <td className="pr-3">{pesos(r.precio)}</td>
+                <td className="whitespace-nowrap pr-3">{pesos(r.precio)}{typeof r.montoUsd === 'number' && <span className="block text-xs text-valle-dark/70">+ US$ {r.montoUsd.toLocaleString('es-AR')}</span>}</td>
                 <td className="pr-3">{pesos(r.recibido)}</td>
                 <td className="pr-3">{r.estado}</td>
                 <td className="max-w-xs whitespace-pre-line pr-3 text-xs text-valle-dark/80">{r.descripcion || '—'}</td>

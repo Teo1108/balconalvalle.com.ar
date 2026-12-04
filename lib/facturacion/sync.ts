@@ -25,7 +25,6 @@ export type FilaReserva = {
   montoUsd?: number; // monto real cobrado en dólares (cargado a mano; la sync no lo toca)
   pagada?: boolean; // marcada como pagada desde /admin (la sync no la toca)
   personas?: number; // cargado desde /admin (la sync no lo toca)
-  totalReal?: number; // total real en pesos cargado desde /admin; manda sobre nota y tarifa
 };
 
 function desdeEvento(e: EventoCabana, tarifas: Tarifa[], hoy: string): FilaReserva {
@@ -130,7 +129,6 @@ export function filaDesdeAirtable(r: { id: string; fields: CamposReserva }): Fil
     ...(typeof f['Monto (USD)'] === 'number' ? { montoUsd: f['Monto (USD)'] } : {}),
     ...(f.Pagada === true ? { pagada: true } : {}),
     ...(typeof f.Personas === 'number' ? { personas: f.Personas } : {}),
-    ...(typeof f['Total real (ARS)'] === 'number' ? { totalReal: f['Total real (ARS)'] } : {}),
   };
 }
 

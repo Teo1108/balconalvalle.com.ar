@@ -43,13 +43,18 @@ describe('conPrecioDeNota', () => {
   });
 });
 
-describe('Total real cargado en /admin', () => {
+describe('Monto (ARS) cargado a mano', () => {
   const r = (p: Partial<FilaReserva>): FilaReserva => ({
     uid: 'u', cabana: 'cabana2', origen: 'Google', huesped: 'X', checkIn: '2026-11-06', checkOut: '2026-11-09',
     noches: 3, precio: 209700, estado: 'Realizada', ...p,
   });
   it('manda sobre la nota y la tarifa', () => {
-    const [x] = conPrecioDeNota([r({ totalReal: 150000, descripcion: '59900 x noche' })]);
+    const [x] = conPrecioDeNota([r({ montoArs: 150000, descripcion: '59900 x noche' })]);
     expect(x.precio).toBe(150000);
+  });
+
+  it('solo Monto (USD) no cambia el total en pesos', () => {
+    const [x] = conPrecioDeNota([r({ montoUsd: 120 })]);
+    expect(x.precio).toBe(209700);
   });
 });
