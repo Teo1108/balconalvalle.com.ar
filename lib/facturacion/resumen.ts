@@ -1,6 +1,6 @@
 // Resumen del mes en curso para la portada de /admin. Reúne los mismos
 // cálculos que las pestañas (reporte, ocupación, gastos, pre-reservas).
-import type { CabinId } from '@/lib/disponibilidad';
+import { abiertaEn, cabanasAbiertas, porCabana, type CabinId } from '@/lib/disponibilidad';
 import { ganancia, resumenPreReservas, type FilaGasto, type FilaPreReserva } from './analisis';
 import { fechasEntre, nochesOcupadas, ocupacionPorMes } from './indicadores';
 import { armarReporte, type FilaRecibo, type PreReserva, type Totales } from './reporte';
@@ -22,6 +22,7 @@ export type ResumenMes = {
   desde: string;
   hasta: string;
   esMesActual: boolean;
+  cabanas: CabinId[]; // las que ya existen ese mes (la Cabaña 3 desde enero 2027)
   totales: Totales;
   totalMes: number; // realizado + aprox.
   totalMesAnterior: number;
@@ -39,7 +40,6 @@ export type ResumenMes = {
   preReservas: { pendientes: number; pagadas: number; vencidas: number };
 };
 
-const CABANAS: CabinId[] = ['cabana1', 'cabana2'];
 
 function limitesMes(anio: number, mes: number): { desde: string; hasta: string } {
   const desde = new Date(Date.UTC(anio, mes - 1, 1)).toISOString().slice(0, 10);
@@ -50,8 +50,9 @@ function limitesMes(anio: number, mes: number): { desde: string; hasta: string }
 const quien = (r: FilaReserva) => r.huesped || `Reserva de ${r.origen}`;
 
 // Noches libres del mes que todavía no pasaron (un mes pasado da 0).
-export function libresRestantes(desde: string, hasta: string, hoy: string, ocupadas: Set<string>): number {
-  return fechasEntre(hoy > desde ? hoy : desde, hasta).filter((d) => !ocupadas.has(d)).length;
+// Con cabaña: no cuenta las noches antes de que abriera.
+export function libresRestantes(desde: string, hasta: string, hoy: string, ocupadas: Set<string>, cabana?: CabinId): number {
+  return fechasEntre(hoy > desde ? hoy : desde, hasta).filter((d) => !ocupadas.has(d) && (!cabana || abiertaEn(cabana, d))).length;
 }
 
 // `mesElegido` (YYYY-MM) permite ver otro mes; sin él, o si es inválido, el mes en curso.
@@ -78,8 +79,9 @@ export function resumenDelMes(d: DatosResumen, mesElegido?: string): ResumenMes 
 
   const ocupadas = nochesOcupadas(d.reservas);
   const vigentes = d.reservas.filter((r) => r.estado !== 'Cancelada');
-  const noches = { cabana1: {}, cabana2: {} } as Record<CabinId, Record<string, string>>;
-  const nochesPagadas: Record<CabinId, string[]> = { cabana1: [], cabana2: [] };
+  const noches = porCabana((): Record<string, string> => ({}));
+  const nochesPagadas = porCabana((): string[] => []);
+  const cabanas = cabanasAbiertas(desde, hasta);
   for (const r of vigentes) {
     for (const dia of fechasEntre(r.checkIn > desde ? r.checkIn : desde, hasta)) {
       if (dia >= r.checkOut) break;
@@ -106,23 +108,18 @@ export function resumenDelMes(d: DatosResumen, mesElegido?: string): ResumenMes 
     desde,
     hasta,
     esMesActual,
+    cabanas,
     totales,
     totalMes,
     totalMesAnterior,
     variacion: totalMesAnterior ? Math.round((totalMes / totalMesAnterior - 1) * 100) : null,
     porDia,
-    porCabana: CABANAS.map((cabana) => {
+    porCabana: cabanas.map((cabana) => {
       const t = reporte({ desde, hasta, cabana }).totales;
       return { cabana, realizado: t.realizado, aprox: t.aprox, cobrado: t.cobrado };
     }),
-    ocupacion: {
-      cabana1: ocupacionPorMes({ reservas: d.reservas, desde, hasta, cabana: 'cabana1' }).total,
-      cabana2: ocupacionPorMes({ reservas: d.reservas, desde, hasta, cabana: 'cabana2' }).total,
-    },
-    libresRestantes: {
-      cabana1: libresRestantes(desde, hasta, d.hoy, ocupadas.cabana1),
-      cabana2: libresRestantes(desde, hasta, d.hoy, ocupadas.cabana2),
-    },
+    ocupacion: porCabana((cabana) => ocupacionPorMes({ reservas: d.reservas, desde, hasta, cabana }).total),
+    libresRestantes: porCabana((cabana) => libresRestantes(desde, hasta, d.hoy, ocupadas[cabana], cabana)),
     noches,
     nochesPagadas,
     porCobrar,

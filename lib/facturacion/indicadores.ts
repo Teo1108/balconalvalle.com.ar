@@ -1,10 +1,9 @@
 // Indicadores de ocupación a partir de las reservas sincronizadas.
 // Se cuentan noches: una reserva 10→12 ocupa las noches del 10 y del 11.
-import type { CabinId } from '@/lib/disponibilidad';
+import { abiertaEn, CABIN_IDS, porCabana, type CabinId } from '@/lib/disponibilidad';
 import { claveDe, type Agrupacion } from './reporte';
 import type { FilaReserva } from './sync';
 
-const CABANAS: CabinId[] = ['cabana1', 'cabana2'];
 const DIA_MS = 24 * 60 * 60 * 1000;
 
 const sumarDias = (fecha: string, dias: number) =>
@@ -20,12 +19,15 @@ export function fechasEntre(desde: string, hasta: string): string[] {
 
 // Noches ocupadas por cabaña (un Set evita contar dos veces reservas superpuestas).
 export function nochesOcupadas(reservas: FilaReserva[]): Record<CabinId, Set<string>> {
-  const ocupadas: Record<CabinId, Set<string>> = { cabana1: new Set(), cabana2: new Set() };
+  const ocupadas = porCabana(() => new Set<string>());
   for (const r of vigentes(reservas)) {
     for (let d = r.checkIn; d < r.checkOut; d = sumarDias(d, 1)) ocupadas[r.cabana].add(d);
   }
   return ocupadas;
 }
+
+// % ocupado por cabaña en un período; null si la cabaña todavía no existía.
+export type OcupacionPeriodo = { mes: string } & Record<CabinId, number | null>;
 
 export function ocupacionPorMes(p: {
   reservas: FilaReserva[];
@@ -33,9 +35,9 @@ export function ocupacionPorMes(p: {
   hasta: string;
   cabana?: CabinId;
   agrupacion?: Agrupacion; // día, semana o mes (por defecto mes), como el filtro de /admin
-}): { meses: Array<{ mes: string; cabana1: number; cabana2: number }>; total: number } {
+}): { meses: OcupacionPeriodo[]; total: number } {
   const ocupadas = nochesOcupadas(p.reservas);
-  const consideradas = p.cabana ? [p.cabana] : CABANAS;
+  const consideradas = p.cabana ? [p.cabana] : CABIN_IDS;
   const porMes = new Map<string, string[]>();
   for (const d of fechasEntre(p.desde, p.hasta)) {
     const clave = claveDe(d, p.agrupacion ?? 'mes');
@@ -45,15 +47,18 @@ export function ocupacionPorMes(p: {
   let ocupadasTotal = 0;
   let disponiblesTotal = 0;
   const meses = Array.from(porMes.entries()).map(([mes, dias]) => {
+    // Solo cuentan las noches en que la cabaña ya existía; sin ninguna, null.
     const pct = (c: CabinId) => {
-      const n = dias.filter((d) => ocupadas[c].has(d)).length;
+      const abiertos = dias.filter((d) => abiertaEn(c, d));
+      if (abiertos.length === 0) return null;
+      const n = abiertos.filter((d) => ocupadas[c].has(d)).length;
       if (consideradas.includes(c)) {
         ocupadasTotal += n;
-        disponiblesTotal += dias.length;
+        disponiblesTotal += abiertos.length;
       }
-      return redondear1((n / dias.length) * 100);
+      return redondear1((n / abiertos.length) * 100);
     };
-    return { mes, cabana1: pct('cabana1'), cabana2: pct('cabana2') };
+    return { mes, ...porCabana(pct) };
   });
   return { meses, total: disponiblesTotal ? redondear1((ocupadasTotal / disponiblesTotal) * 100) : 0 };
 }
@@ -61,10 +66,7 @@ export function ocupacionPorMes(p: {
 export function nochesLibres(reservas: FilaReserva[], hoy: string, dias = 30): Record<CabinId, string[]> {
   const ocupadas = nochesOcupadas(reservas);
   const fechas = fechasEntre(hoy, sumarDias(hoy, dias - 1));
-  return {
-    cabana1: fechas.filter((d) => !ocupadas.cabana1.has(d)),
-    cabana2: fechas.filter((d) => !ocupadas.cabana2.has(d)),
-  };
+  return porCabana((c) => fechas.filter((d) => abiertaEn(c, d) && !ocupadas[c].has(d)));
 }
 
 export function huecos(
@@ -75,7 +77,7 @@ export function huecos(
 ): Array<{ cabana: CabinId; desde: string; hasta: string; noches: number }> {
   const limite = sumarDias(hoy, dias);
   const resultado: Array<{ cabana: CabinId; desde: string; hasta: string; noches: number }> = [];
-  for (const cabana of CABANAS) {
+  for (const cabana of CABIN_IDS) {
     const ordenadas = vigentes(reservas)
       .filter((r) => r.cabana === cabana)
       .sort((a, b) => a.checkIn.localeCompare(b.checkIn));

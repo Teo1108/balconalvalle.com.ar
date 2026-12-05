@@ -79,7 +79,7 @@ export default async function CalendarioAdmin({
   urlMes: (param: string) => string;
 }) {
   const dias = monthDays(mes.year, mes.month);
-  const cabanas = await getMonthAvailability(mes.year, mes.month);
+  const cabanas = await getMonthAvailability(mes.year, mes.month, { admin: true });
   const mover = (delta: number) => {
     const i = mes.year * 12 + (mes.month - 1) + delta;
     return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
@@ -96,7 +96,7 @@ export default async function CalendarioAdmin({
         <span className="flex items-center gap-2"><span className="h-4 w-4 rounded bg-emerald-50 ring-1 ring-inset ring-emerald-200" /> Libre</span>
         <span className="flex items-center gap-2"><span className="h-4 w-4 rounded bg-valle-brown/85" /> Ocupado (pasá el mouse para ver quién)</span>
       </div>
-      <div className="grid gap-4 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {cabanas.map((c) => (
           <Cabana key={c.id} cabin={c} dias={dias} hoy={hoy} quien={huespedPorNoche(reservas, c.id)} />
         ))}

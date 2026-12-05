@@ -144,12 +144,19 @@ describe('ganancia', () => {
     expect(res).toEqual({ gastos: 150, porCategoria: { Limpieza: 100, Luz: 50 }, gananciaFacturado: 850, gananciaCobrado: 250 });
   });
 
-  it('con filtro de cabaña cuenta sus gastos y los de "Ambas" a la mitad', () => {
+  it('con filtro de cabaña cuenta sus gastos y los compartidos repartidos entre las cabañas abiertas', () => {
     const res = ganancia({
-      gastos: [g({ cabana: 'cabana1', monto: 100 }), g({ cabana: 'cabana2', monto: 70 }), g({ cabana: 'Ambas', monto: 40 })],
+      gastos: [g({ cabana: 'cabana1', monto: 100 }), g({ cabana: 'cabana2', monto: 70 }), g({ cabana: 'Ambas', monto: 60 })],
       facturado: 0, cobrado: 0, desde: '2027-01-01', hasta: '2027-12-31', cabana: 'cabana1',
     });
-    expect(res.gastos).toBe(120);
+    expect(res.gastos).toBe(120); // 100 + 60/3 (en 2027 hay tres cabañas)
+  });
+
+  it('antes de enero 2027 los compartidos se reparten entre dos y la Cabaña 3 no lleva parte', () => {
+    const gastos = [g({ fecha: '2026-12-10', cabana: 'Ambas', monto: 40 })];
+    const base = { gastos, facturado: 0, cobrado: 0, desde: '2026-12-01', hasta: '2026-12-31' };
+    expect(ganancia({ ...base, cabana: 'cabana1' }).gastos).toBe(20);
+    expect(ganancia({ ...base, cabana: 'cabana3' }).gastos).toBe(0);
   });
 });
 

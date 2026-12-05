@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { COOKIE_SESION, sesionValida } from '@/lib/admin-auth';
 import { actualizar, crear, TABLAS } from '@/lib/facturacion/airtable';
-import { todayAR } from '@/lib/disponibilidad';
+import { CABIN_IDS, todayAR } from '@/lib/disponibilidad';
 import { leerRecibos, planSena, saldoDeReserva, siguienteNumero } from '@/lib/facturacion/recibos';
 import { conPrecioDeNota } from '@/lib/facturacion/precio-nota';
 import { leerReservas } from '@/lib/facturacion/sync';
@@ -57,7 +57,7 @@ function gastoDelFormulario(form: FormData): FilaGasto | null {
     /^\d{4}-\d{2}-\d{2}$/.test(fecha) &&
     concepto.length > 0 &&
     (CATEGORIAS_GASTO as readonly string[]).includes(categoria) &&
-    ['cabana1', 'cabana2', 'Ambas'].includes(cabana) &&
+    [...CABIN_IDS, 'Ambas'].includes(cabana) &&
     Number.isFinite(monto) &&
     monto > 0;
   return valido ? { fecha, concepto, categoria, cabana: cabana as FilaGasto['cabana'], monto } : null;

@@ -11,8 +11,26 @@ const MARZO = { desde: '2027-03-01', hasta: '2027-03-31' };
 describe('ocupacionPorMes', () => {
   it('calcula el % por cabaña y el total del período', () => {
     const o = ocupacionPorMes({ reservas: [r('2027-03-10', '2027-03-13')], ...MARZO });
-    expect(o.meses).toEqual([{ mes: '2027-03', cabana1: 9.7, cabana2: 0 }]);
+    expect(o.meses).toEqual([{ mes: '2027-03', cabana1: 9.7, cabana2: 0, cabana3: 0 }]);
+    expect(o.total).toBe(3.2); // 3 noches de 93 (tres cabañas)
+  });
+
+  it('antes de abrir, la Cabaña 3 no cuenta (null y fuera del total)', () => {
+    const o = ocupacionPorMes({ reservas: [r('2026-12-10', '2026-12-13')], desde: '2026-12-01', hasta: '2026-12-31' });
+    expect(o.meses).toEqual([{ mes: '2026-12', cabana1: 9.7, cabana2: 0, cabana3: null }]);
     expect(o.total).toBe(4.8);
+  });
+
+  it('en un período que cruza la apertura, la Cabaña 3 cuenta solo desde el 01/01/2027', () => {
+    const o = ocupacionPorMes({
+      reservas: [r('2027-01-01', '2027-01-02', { cabana: 'cabana3' })],
+      desde: '2026-12-31',
+      hasta: '2027-01-01',
+      agrupacion: 'semana',
+    });
+    // 2 noches de cabaña 1 + 2 de cabaña 2 + 1 de cabaña 3 = 5 disponibles; 1 ocupada.
+    expect(o.total).toBe(20);
+    expect(o.meses[0].cabana3).toBe(100);
   });
 
   it('solo cuenta las noches dentro del rango', () => {
@@ -41,6 +59,12 @@ describe('nochesLibres', () => {
     const libres = nochesLibres([r('2027-03-02', '2027-03-04')], '2027-03-01', 5);
     expect(libres.cabana1).toEqual(['2027-03-01', '2027-03-04', '2027-03-05']);
     expect(libres.cabana2).toHaveLength(5);
+    expect(libres.cabana3).toHaveLength(5);
+  });
+
+  it('la Cabaña 3 no tiene noches libres antes de abrir', () => {
+    const libres = nochesLibres([], '2026-12-30', 4);
+    expect(libres.cabana3).toEqual(['2027-01-01', '2027-01-02']);
   });
 });
 

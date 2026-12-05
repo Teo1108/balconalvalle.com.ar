@@ -12,6 +12,7 @@ const ORIGEN_POR_FEED: Origen[] = ['Google', 'Booking'];
 const FEED_DESPEGAR: Record<CabinId, string | undefined> = {
   cabana1: process.env.ICAL_CABANA1_DESPEGAR,
   cabana2: process.env.ICAL_CABANA2_DESPEGAR,
+  cabana3: process.env.ICAL_CABANA3_DESPEGAR,
 };
 
 const seSuperponen = (a: IcsEvent, b: IcsEvent) => a.start < b.end && b.start < a.end;
@@ -42,9 +43,11 @@ async function leerFeed(url: string): Promise<string> {
 // Una cabaña con algún feed caído no aporta eventos y se informa en
 // cabanasFallidas, para no dar por canceladas sus reservas.
 export async function leerEventosCabanas(): Promise<{ eventos: EventoCabana[]; cabanasFallidas: CabinId[] }> {
-  const cabanasFallidas: CabinId[] = [];
+  // Las cabañas espejo cuentan como fallidas: así no se cancelan sus reservas cargadas a mano en Airtable.
+  const cabanasFallidas: CabinId[] = CABINS.filter((c) => c.espejo).map((c) => c.id);
+  // Una cabaña con feeds prestados (espejo) no se sincroniza: no tiene reservas propias.
   const porCabana = await Promise.all(
-    CABINS.map(async (cabin) => {
+    CABINS.filter((cabin) => !cabin.espejo).map(async (cabin) => {
       try {
         if (cabin.feeds.some((url) => !url)) throw new Error('Feed sin configurar');
         const fuentes: Array<[Origen, string]> = cabin.feeds.map((url, i) => [ORIGEN_POR_FEED[i], url!]);

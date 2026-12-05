@@ -51,9 +51,10 @@ export default function AccionesGasto({
           <label className="block">
             Cabaña
             <select name="cabana" defaultValue={g.cabana} className={campo}>
-              <option value="Ambas">Ambas</option>
+              <option value="Ambas">Todas</option>
               <option value="cabana1">Cabaña 1</option>
               <option value="cabana2">Cabaña 2</option>
+              <option value="cabana3">Cabaña 3</option>
             </select>
           </label>
           <label className="block">

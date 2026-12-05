@@ -1,7 +1,7 @@
 // Servidor MCP (Model Context Protocol) de solo lectura para consultar los datos
 // de /admin desde Claude. Lógica pura: recibe un mensaje JSON-RPC y los datos;
 // la ruta HTTP (app/api/mcp/[secreto]/route.ts) solo lo envuelve.
-import type { CabinId } from '@/lib/disponibilidad';
+import { CABIN_IDS, type CabinId } from '@/lib/disponibilidad';
 import {
   anticipacionPorTemporada,
   ganancia,
@@ -38,7 +38,7 @@ class ErrorDeArgumentos extends Error {}
 const PROP_FECHAS = {
   desde: { type: 'string', description: 'Fecha inicial AAAA-MM-DD. Por defecto, el primer día del mes actual.' },
   hasta: { type: 'string', description: 'Fecha final AAAA-MM-DD (incluida). Por defecto, el último día del mes actual.' },
-  cabana: { type: 'string', enum: ['cabana1', 'cabana2'], description: 'Filtrar por cabaña. Sin este campo: las dos.' },
+  cabana: { type: 'string', enum: CABIN_IDS, description: 'Filtrar por cabaña (la Cabaña 3 existe desde el 2027-01-01). Sin este campo: todas.' },
 };
 
 function fechasYCabana(args: Record<string, unknown>, hoy: string) {
@@ -50,8 +50,8 @@ function fechasYCabana(args: Record<string, unknown>, hoy: string) {
   }
   if (desde > hasta) throw new ErrorDeArgumentos('"desde" tiene que ser anterior o igual a "hasta".');
   const cabana = args.cabana;
-  if (cabana !== undefined && cabana !== 'cabana1' && cabana !== 'cabana2') {
-    throw new ErrorDeArgumentos('"cabana" tiene que ser "cabana1" o "cabana2".');
+  if (cabana !== undefined && !CABIN_IDS.includes(cabana as CabinId)) {
+    throw new ErrorDeArgumentos('"cabana" tiene que ser "cabana1", "cabana2" o "cabana3".');
   }
   return { desde, hasta, cabana: cabana as CabinId | undefined };
 }
@@ -108,9 +108,9 @@ const HERRAMIENTAS: Herramienta[] = [
         hasta,
         cabana: cabana ?? 'todas',
         total: o.total,
-        periodos: o.meses.map((m) => ({ periodo: m.mes, cabana1: m.cabana1, cabana2: m.cabana2 })),
+        periodos: o.meses.map(({ mes, ...pct }) => ({ periodo: mes, ...pct })), // null: la cabaña todavía no existía
         estadiaPromedio: estadiaPromedio(d.reservas, desde, hasta, cabana),
-        nochesLibresProximos30Dias: { cabana1: libres.cabana1.length, cabana2: libres.cabana2.length },
+        nochesLibresProximos30Dias: Object.fromEntries(Object.entries(libres).map(([c, l]) => [c, l.length])),
         huecos: huecos(d.reservas, d.hoy).filter((h) => !cabana || h.cabana === cabana),
       };
     },
@@ -165,7 +165,7 @@ const HERRAMIENTAS: Herramienta[] = [
     name: 'gastos',
     title: 'Gastos y ganancia',
     description:
-      'Gastos cargados del período por categoría y ganancia aproximada: facturado realizado menos gastos, y cobrado menos gastos. Con filtro de cabaña, los gastos compartidos ("Ambas") cuentan a la mitad.',
+      'Gastos cargados del período por categoría y ganancia aproximada: facturado realizado menos gastos, y cobrado menos gastos. Con filtro de cabaña, los gastos compartidos ("Ambas", todas las cabañas) se reparten entre las cabañas abiertas en la fecha del gasto.',
     inputSchema: { type: 'object', properties: PROP_FECHAS },
     ejecutar: (args, d) => {
       const { desde, hasta, cabana } = fechasYCabana(args, d.hoy);

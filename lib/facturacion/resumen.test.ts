@@ -28,7 +28,7 @@ describe('resumenDelMes', () => {
     expect(s.totales.realizado).toBe(79900); // noche del 10 (ya pasó)
     expect(s.totales.aprox).toBe(79900 * 2 + 79900 * 2); // 11 y 12 de cab 1 + 20 y 21 de cab 2
     expect(s.totalMes).toBe(79900 * 5);
-    expect(s.porCabana.map((c) => [c.cabana, c.realizado + c.aprox])).toEqual([['cabana1', 79900 * 3], ['cabana2', 79900 * 2]]);
+    expect(s.porCabana.map((c) => [c.cabana, c.realizado + c.aprox])).toEqual([['cabana1', 79900 * 3], ['cabana2', 79900 * 2], ['cabana3', 0]]);
   });
 
   it('compara con el mes anterior en %', () => {
@@ -53,9 +53,9 @@ describe('resumenDelMes', () => {
 
   it('da la ocupación del mes y las noches libres que quedan por cabaña', () => {
     const s = resumenDelMes(base({ reservas: [r({})] }));
-    expect(s.ocupacion).toEqual({ cabana1: 9.7, cabana2: 0 });
+    expect(s.ocupacion).toEqual({ cabana1: 9.7, cabana2: 0, cabana3: 0 });
     // del 11 al 31 son 21 noches; cab 1 tiene ocupadas el 11 y el 12
-    expect(s.libresRestantes).toEqual({ cabana1: 19, cabana2: 21 });
+    expect(s.libresRestantes).toEqual({ cabana1: 19, cabana2: 21, cabana3: 21 });
   });
 
   it('marca las noches ocupadas del mes con el huésped, sin las canceladas', () => {
@@ -124,7 +124,7 @@ describe('reservas por cobrar', () => {
 
   it('marca las noches de las reservas pagadas', () => {
     const s = resumenDelMes(base({ reservas: [r({ uid: 'p', pagada: true }), r({ uid: 'n', cabana: 'cabana2' })] }));
-    expect(s.nochesPagadas).toEqual({ cabana1: ['2027-03-10', '2027-03-11', '2027-03-12'], cabana2: [] });
+    expect(s.nochesPagadas).toEqual({ cabana1: ['2027-03-10', '2027-03-11', '2027-03-12'], cabana2: [], cabana3: [] });
   });
 });
 
@@ -136,6 +136,20 @@ describe('libresRestantes', () => {
   it('un mes pasado da 0 y uno futuro cuenta todo el mes', () => {
     expect(libresRestantes('2027-02-01', '2027-02-28', '2027-03-11', ocupadas)).toBe(0);
     expect(libresRestantes('2027-04-01', '2027-04-30', '2027-03-11', ocupadas)).toBe(30);
+  });
+});
+
+describe('Cabaña 3 en el resumen', () => {
+  it('antes de enero 2027 no aparece; desde enero sí', () => {
+    const base = { hoy: '2026-12-05', tarifas: [], reservas: [], preReservas: [], recibos: [], registroPreReservas: [], gastos: [] };
+    expect(resumenDelMes(base, '2026-12').cabanas).toEqual(['cabana1', 'cabana2']);
+    expect(resumenDelMes(base, '2026-12').porCabana.map((c) => c.cabana)).toEqual(['cabana1', 'cabana2']);
+    expect(resumenDelMes(base, '2027-01').cabanas).toEqual(['cabana1', 'cabana2', 'cabana3']);
+  });
+
+  it('en diciembre 2026 la Cabaña 3 no tiene noches libres', () => {
+    const base = { hoy: '2026-12-05', tarifas: [], reservas: [], preReservas: [], recibos: [], registroPreReservas: [], gastos: [] };
+    expect(resumenDelMes(base, '2026-12').libresRestantes.cabana3).toBe(0);
   });
 });
 
@@ -151,13 +165,13 @@ describe('resumenDelMes con otro mes', () => {
     expect([s.mes, s.desde, s.hasta, s.esMesActual]).toEqual(['2027-02', '2027-02-01', '2027-02-28', false]);
     expect(s.totales.realizado).toBe(99900 * 2);
     expect(s.totalMesAnterior).toBe(99900 * 2); // 30 y 31 de enero
-    expect(s.libresRestantes).toEqual({ cabana1: 0, cabana2: 0 });
+    expect(s.libresRestantes).toEqual({ cabana1: 0, cabana2: 0, cabana3: 0 });
     expect(s.proximos.map((p) => p.checkIn)).toEqual(['2027-02-01']);
   });
 
   it('un mes futuro: todas sus noches libres se cuentan', () => {
     const s = resumenDelMes(base({ reservas }), '2027-04');
-    expect(s.libresRestantes).toEqual({ cabana1: 28, cabana2: 30 });
+    expect(s.libresRestantes).toEqual({ cabana1: 28, cabana2: 30, cabana3: 30 });
     expect(s.totales.aprox).toBe(69900 * 2);
   });
 

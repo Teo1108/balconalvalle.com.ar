@@ -6,7 +6,7 @@ import BotonImprimir from './boton-imprimir';
 export const dynamic = 'force-dynamic';
 
 const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`;
-const NOMBRE_CABANA: Record<string, string> = { cabana1: 'Cabaña 1', cabana2: 'Cabaña 2' };
+const NOMBRE_CABANA: Record<string, string> = { cabana1: 'Cabaña 1', cabana2: 'Cabaña 2', cabana3: 'Cabaña 3' };
 
 export default async function ReciboPage({ params }: { params: { numero: string } }) {
   const recibos = await leerRecibos();

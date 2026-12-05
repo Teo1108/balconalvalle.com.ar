@@ -1,6 +1,6 @@
 // Análisis para el dueño: origen de las reservas, anticipación, huéspedes que
 // vuelven, pre-reservas que vencen y ganancia (facturado − gastos).
-import type { CabinId } from '@/lib/disponibilidad';
+import { abiertaEn, CABIN_IDS, type CabinId } from '@/lib/disponibilidad';
 import type { PreReserva } from './reporte';
 import type { FilaReserva } from './sync';
 import { precioEstadia, type Tarifa } from './tarifas';
@@ -175,7 +175,8 @@ export type FilaGasto = {
   monto: number;
 };
 
-// Con filtro de cabaña: sus gastos + la mitad de los gastos de "Ambas".
+// Con filtro de cabaña: sus gastos + su parte de los compartidos ("Ambas", que
+// se muestra como "Todas"), repartidos entre las cabañas abiertas en la fecha del gasto.
 export function ganancia(p: {
   gastos: FilaGasto[];
   facturado: number;
@@ -190,8 +191,11 @@ export function ganancia(p: {
     if (g.fecha < p.desde || g.fecha > p.hasta) continue;
     let monto = g.monto;
     if (p.cabana) {
-      if (g.cabana === 'Ambas') monto = g.monto / 2;
-      else if (g.cabana !== p.cabana) continue;
+      if (g.cabana === 'Ambas') {
+        const abiertas = CABIN_IDS.filter((c) => abiertaEn(c, g.fecha));
+        if (!abiertas.includes(p.cabana)) continue;
+        monto = g.monto / abiertas.length;
+      } else if (g.cabana !== p.cabana) continue;
     }
     porCategoria[g.categoria] = (porCategoria[g.categoria] ?? 0) + monto;
     total += monto;

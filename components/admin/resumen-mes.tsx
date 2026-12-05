@@ -1,7 +1,7 @@
 // Portada de /admin: el mes en curso de un vistazo.
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import type { CabinId, CabinMonth } from '@/lib/disponibilidad';
+import { NOMBRE_CABANA as NOMBRE, type CabinId, type CabinMonth } from '@/lib/disponibilidad';
 import { fechasEntre } from '@/lib/facturacion/indicadores';
 import { libresRestantes, type ResumenMes } from '@/lib/facturacion/resumen';
 import EditarReserva from './editar-reserva';
@@ -11,7 +11,6 @@ import GraficosModernos from './graficos-modernos';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const DIAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
-const NOMBRE: Record<CabinId, string> = { cabana1: 'Cabaña 1', cabana2: 'Cabaña 2' };
 const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`;
 const ddmm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
 
@@ -198,12 +197,13 @@ export default function ResumenMesVista({
 }) {
   const tab = moderno ? 'resumen2' : 'resumen';
   const cal = Object.fromEntries(
-    (['cabana1', 'cabana2'] as const).map((c) => {
+    s.cabanas.map((c) => {
       const busy = vivo.find((v) => v.id === c)?.busyNights;
       const ocupadas = new Set(busy ?? Object.keys(s.noches[c]));
-      return [c, { ocupadas, enVivo: Boolean(busy), libres: libresRestantes(s.desde, s.hasta, hoy, ocupadas) }];
+      return [c, { ocupadas, enVivo: Boolean(busy), libres: libresRestantes(s.desde, s.hasta, hoy, ocupadas, c) }];
     }),
-  ) as Record<CabinId, { ocupadas: Set<string>; enVivo: boolean; libres: number }>;
+  ) as Partial<Record<CabinId, { ocupadas: Set<string>; enVivo: boolean; libres: number }>>;
+  const libresTotal = s.cabanas.reduce((t, c) => t + (cal[c]?.libres ?? 0), 0);
   const nombreMes = `${MESES[Number(s.mes.slice(5)) - 1]} ${s.mes.slice(0, 4)}`;
   const url = (m: string) => `/admin?tab=${tab}&mes=${m}`;
   const flecha = 'inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-valle-dark shadow-sm ring-1 ring-valle-sand/40 hover:bg-valle-sand/30';
@@ -235,10 +235,10 @@ export default function ResumenMesVista({
           aprox={s.totales.aprox}
           variacion={s.variacion}
           porDia={s.porDia.map((p) => p.acumulado)}
-          ocupacion={(['cabana1', 'cabana2'] as const).map((c) => ({ nombre: NOMBRE[c], pct: s.ocupacion[c] }))}
+          ocupacion={s.cabanas.map((c) => ({ nombre: NOMBRE[c], pct: s.ocupacion[c] }))}
           ganancia={s.ganancia}
           gastos={s.gastos}
-          libres={cal.cabana1.libres + cal.cabana2.libres}
+          libres={libresTotal}
           proximos={<Proximos s={s} />}
         />
       ) : null}
@@ -268,7 +268,7 @@ export default function ResumenMesVista({
         <div className={tarjeta}>
           <p className={titulo}>Ocupación del mes</p>
           <div className="mt-3 space-y-4">
-            {(['cabana1', 'cabana2'] as const).map((c) => (
+            {s.cabanas.map((c) => (
               <div key={c}>
                 <div className="mb-1 flex justify-between text-sm">
                   <span className="text-valle-dark">{NOMBRE[c]}</span>
@@ -281,7 +281,7 @@ export default function ResumenMesVista({
             ))}
           </div>
           <p className="mt-4 text-xs text-valle-dark/60">
-            Noches libres que quedan: {cal.cabana1.libres + cal.cabana2.libres}
+            Noches libres que quedan: {libresTotal}
           </p>
         </div>
 
@@ -307,9 +307,8 @@ export default function ResumenMesVista({
       </>
       )}
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Calendario cabana="cabana1" s={s} hoy={hoy} {...cal.cabana1} />
-        <Calendario cabana="cabana2" s={s} hoy={hoy} {...cal.cabana2} />
+      <div className={`grid gap-4 md:grid-cols-2 ${s.cabanas.length > 2 ? 'xl:grid-cols-3' : ''}`}>
+        {s.cabanas.map((c) => cal[c] && <Calendario key={c} cabana={c} s={s} hoy={hoy} {...cal[c]} />)}
       </div>
     </section>
   );

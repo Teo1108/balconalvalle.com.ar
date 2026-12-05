@@ -255,7 +255,7 @@ function BarrasAnio({ d, mes }: { d: DatosModernos; mes: number }) {
   );
 }
 
-// Noches ocupadas (las dos cabañas) por mes y día de la semana.
+// Noches ocupadas (todas las cabañas) por mes y día de la semana.
 function Calor({ d, mes }: { d: DatosModernos; mes: number }) {
   const max = Math.max(1, ...d.calor.flat());
   return (
@@ -405,7 +405,7 @@ export default function GraficosModernos({
             </p>
             <Anillo pct={promedio} />
           </div>
-          <p className="mt-2 text-xs text-valle-dark/60">Promedio de las dos cabañas</p>
+          <p className="mt-2 text-xs text-valle-dark/60">Promedio de las cabañas</p>
         </div>
         <div className={tarjeta}>
           <p className={titulo}>Ganancia (sobre lo realizado)</p>
@@ -421,7 +421,7 @@ export default function GraficosModernos({
           <p className="mt-1 text-3xl font-bold text-valle-dark">
             <Numero valor={libres} />
           </p>
-          <p className="mt-2 text-xs text-valle-dark/60">Entre las dos cabañas, desde hoy hasta fin de mes</p>
+          <p className="mt-2 text-xs text-valle-dark/60">Entre todas las cabañas, desde hoy hasta fin de mes</p>
         </div>
       </div>
 

@@ -1,10 +1,14 @@
 'use client';
 
 import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import type { CabinId } from '@/lib/disponibilidad';
 
-type Mes = { mes: string; cabana1: number; cabana2: number };
+type Mes = { mes: string } & Record<CabinId, number | null>;
 
-export default function GraficoOcupacion({ meses, cabanas }: { meses: Mes[]; cabanas: Array<'cabana1' | 'cabana2'> }) {
+const NOMBRE: Record<CabinId, string> = { cabana1: 'Cabaña 1', cabana2: 'Cabaña 2', cabana3: 'Cabaña 3' };
+const COLOR: Record<CabinId, string> = { cabana1: '#7A2B1E', cabana2: '#D4B896', cabana3: '#3f7d58' };
+
+export default function GraficoOcupacion({ meses, cabanas }: { meses: Mes[]; cabanas: CabinId[] }) {
   if (meses.length === 0) return <p className="py-10 text-center text-valle-dark/60">No hay datos en este período.</p>;
   return (
     <div className="h-64 w-full">
@@ -15,8 +19,9 @@ export default function GraficoOcupacion({ meses, cabanas }: { meses: Mes[]; cab
           <YAxis domain={[0, 100]} tickFormatter={(v: number) => `${v}%`} tick={{ fontSize: 12 }} width={44} />
           <Tooltip formatter={(v: number) => `${v}%`} />
           <Legend />
-          {cabanas.includes('cabana1') && <Bar dataKey="cabana1" name="Cabaña 1" fill="#7A2B1E" radius={[4, 4, 0, 0]} />}
-          {cabanas.includes('cabana2') && <Bar dataKey="cabana2" name="Cabaña 2" fill="#D4B896" radius={[4, 4, 0, 0]} />}
+          {cabanas.map((c) => (
+            <Bar key={c} dataKey={c} name={NOMBRE[c]} fill={COLOR[c]} radius={[4, 4, 0, 0]} />
+          ))}
         </BarChart>
       </ResponsiveContainer>
     </div>

@@ -9,7 +9,7 @@ import { resumenDelMes } from '@/lib/facturacion/resumen';
 import { datosModernos } from '@/lib/facturacion/resumen-moderno';
 import { comparacionAnual, estadiaPromedio, huecos, nochesLibres, ocupacionPorMes } from '@/lib/facturacion/indicadores';
 import type { CabinId } from '@/lib/disponibilidad';
-import { getMonthAvailability, todayAR } from '@/lib/disponibilidad';
+import { CABIN_IDS, cabanasAbiertas, getMonthAvailability, NOMBRE_CABANA, todayAR } from '@/lib/disponibilidad';
 import { leerPreReservas, leerRecibos, reservasParaRecibo } from '@/lib/facturacion/recibos';
 import { armarReporte, type Agrupacion } from '@/lib/facturacion/reporte';
 import { conPrecioDeNota } from '@/lib/facturacion/precio-nota';
@@ -44,7 +44,6 @@ export const dynamic = 'force-dynamic';
 
 const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-const NOMBRE_CABANA: Record<CabinId, string> = { cabana1: 'Cabaña 1', cabana2: 'Cabaña 2' };
 
 function rangoPorDefecto(hoy: string): { desde: string; hasta: string } {
   const [y, m] = hoy.split('-').map(Number);
@@ -61,7 +60,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
   const agrupacion: Agrupacion = (['dia', 'semana', 'mes'] as const).find((a) => a === searchParams.agrupacion) ?? 'mes';
   const desde = FECHA.test(searchParams.desde ?? '') ? searchParams.desde! : def.desde;
   const hasta = FECHA.test(searchParams.hasta ?? '') ? searchParams.hasta! : def.hasta;
-  const cabana = (['cabana1', 'cabana2'] as const).find((c) => c === searchParams.cabana);
+  const cabana = CABIN_IDS.find((c) => c === searchParams.cabana);
   const tab: Pestana = PESTANAS.find(([t]) => t === searchParams.tab)?.[0] ?? 'resumen';
   const mesParam = searchParams.mes?.match(/^(\d{4})-(\d{2})$/);
   const mesCalendario =
@@ -89,7 +88,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
   const senaDe = (uid: string) =>
     recibos.filter((r) => r.reservaUid === uid).sort((a, b) => a.numero.localeCompare(b.numero))[0]?.recibido ?? 0;
 
-  const cabanasVistas: CabinId[] = cabana ? [cabana] : ['cabana1', 'cabana2'];
+  // Sin filtro: las cabañas que existen en el período (la Cabaña 3 desde enero 2027).
+  const cabanasVistas: CabinId[] = cabana ? [cabana] : cabanasAbiertas(desde, hasta);
   const ocupacion = ocupacionPorMes({ reservas, desde, hasta, cabana, agrupacion });
   const nombreAgrupacion = agrupacion === 'dia' ? 'día' : agrupacion;
   const estadia = estadiaPromedio(reservas, desde, hasta, cabana);
@@ -119,7 +119,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
   const datosResumen = { hoy, tarifas, reservas, preReservas, recibos, registroPreReservas, gastos };
   const resumen = tab === 'resumen' || tab === 'resumen2' ? resumenDelMes(datosResumen, searchParams.mes) : null;
   const moderno = resumen && tab === 'resumen2' ? datosModernos(datosResumen, resumen) : undefined;
-  const vivo = resumen ? await getMonthAvailability(+resumen.mes.slice(0, 4), +resumen.mes.slice(5)) : [];
+  const vivo = resumen ? await getMonthAvailability(+resumen.mes.slice(0, 4), +resumen.mes.slice(5), { admin: true }) : [];
 
   const urlTab = (t: Pestana) => {
     const q = new URLSearchParams({ tab: t, agrupacion, desde, hasta, ...(cabana ? { cabana } : {}) });
@@ -172,8 +172,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
           Cabaña
           <select name="cabana" defaultValue={cabana ?? ''} className="mt-1 block rounded-lg border px-2 py-1">
             <option value="">Todas</option>
-            <option value="cabana1">Cabaña 1</option>
-            <option value="cabana2">Cabaña 2</option>
+            {CABIN_IDS.map((c) => (
+              <option key={c} value={c}>{NOMBRE_CABANA[c]}</option>
+            ))}
           </select>
         </label>
         <label className="text-sm">
@@ -297,7 +298,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                       {agrupacion === 'mes' ? `${m.mes.slice(5, 7)}/${m.mes.slice(0, 4)}` : ddmm(m.mes)}
                     </td>
                     {cabanasVistas.map((c) => (
-                      <td key={c} className="pr-3">{m[c]}%</td>
+                      <td key={c} className="pr-3">{m[c] === null ? '—' : `${m[c]}%`}</td>
                     ))}
                   </tr>
                 ))}
@@ -513,9 +514,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
           <label className="text-sm">
             Cabaña
             <select name="cabana" className="mt-1 block rounded-lg border px-2 py-1">
-              <option value="Ambas">Ambas</option>
-              <option value="cabana1">Cabaña 1</option>
-              <option value="cabana2">Cabaña 2</option>
+              <option value="Ambas">Todas</option>
+              {CABIN_IDS.map((c) => (
+                <option key={c} value={c}>{NOMBRE_CABANA[c]}</option>
+              ))}
             </select>
           </label>
           <label className="text-sm">
@@ -543,7 +545,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                   <td className="py-1 pr-3">{g.fecha}</td>
                   <td className="pr-3">{g.concepto}</td>
                   <td className="pr-3">{g.categoria}</td>
-                  <td className="pr-3">{g.cabana === 'Ambas' ? 'Ambas' : NOMBRE_CABANA[g.cabana]}</td>
+                  <td className="pr-3">{g.cabana === 'Ambas' ? 'Todas' : NOMBRE_CABANA[g.cabana]}</td>
                   <td className="pr-3">{pesos(g.monto)}</td>
                   <td>
                     <AccionesGasto
@@ -563,7 +565,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
               )}
             </tbody>
           </table>
-          <p className="mt-2 text-xs text-valle-dark/60">Con filtro de cabaña, los gastos de &quot;Ambas&quot; se cuentan a la mitad.</p>
+          <p className="mt-2 text-xs text-valle-dark/60">Con filtro de cabaña, los gastos de &quot;Todas&quot; se reparten entre las cabañas abiertas en la fecha del gasto.</p>
         </div>
       </section>
       )}
