@@ -46,7 +46,10 @@ export async function POST(req: NextRequest) {
       }),
       signal: AbortSignal.timeout(90000),
     });
-    if (!res.ok) return NextResponse.json({ error: `vapi ${res.status}` }, { status: 502 });
+    if (!res.ok) {
+      console.error('[api/chat] vapi', res.status, (await res.text().catch(() => '')).slice(0, 500));
+      return NextResponse.json({ error: `vapi ${res.status}` }, { status: 502 });
+    }
     const data: { sessionId?: string; output?: { role: string; content?: unknown }[] } = await res.json();
     const replies = (data.output ?? [])
       .filter((m) => m.role === 'assistant' && typeof m.content === 'string' && (m.content as string).trim() !== '')

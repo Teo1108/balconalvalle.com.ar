@@ -31,6 +31,7 @@ export async function mintVapiToken(): Promise<string | null> {
     },
   })
     .setProtectedHeader({ alg: 'HS256' })
-    .setExpirationTime('1h')
+    // Vapi rechaza vencimientos de más de 1 h; justo 1 h falla a veces por milisegundos.
+    .setExpirationTime('15m')
     .sign(key);
 }
