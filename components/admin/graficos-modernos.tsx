@@ -2,7 +2,7 @@
 
 // Gráficos del "Resumen moderno": tarjetas con números que suben, medidor de
 // ocupación, el año mes a mes, mapa de calor y dona de origen.
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { animate, motion, useMotionValue, useTransform } from 'framer-motion';
 import type { DatosModernos } from '@/lib/facturacion/resumen-moderno';
 
@@ -360,6 +360,7 @@ export default function GraficosModernos({
   ganancia,
   gastos,
   libres,
+  proximos,
 }: {
   d: DatosModernos;
   mes: number; // 0-11, el mes elegido
@@ -370,6 +371,7 @@ export default function GraficosModernos({
   ganancia: number;
   gastos: number;
   libres: number;
+  proximos: ReactNode; // tarjeta de próximos ingresos (se arma en el servidor)
 }) {
   const promedio = ocupacion.length ? Math.round(ocupacion.reduce((s, c) => s + c.pct, 0) / ocupacion.length) : 0;
   const etiquetas3 = [-2, -1, 0].map((k) => MESES[(mes + k + 12) % 12]);
@@ -419,9 +421,10 @@ export default function GraficosModernos({
         <Medidor pct={promedio} cabanas={ocupacion} />
       </div>
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <Calor d={d} mes={mes} />
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        {proximos}
         <DonaOrigen origen={d.origen} />
+        <Calor d={d} mes={mes} />
       </div>
     </div>
   );

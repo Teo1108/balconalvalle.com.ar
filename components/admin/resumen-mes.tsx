@@ -76,6 +76,30 @@ function Calendario({
   );
 }
 
+function Proximos({ s }: { s: ResumenMes }) {
+  return (
+    <div className={tarjeta}>
+      <p className={titulo}>{s.esMesActual ? 'Próximos ingresos' : 'Ingresos del mes'}</p>
+      <ul className="mt-3 space-y-3">
+        {s.proximos.map((p) => (
+          <li key={`${p.cabana}${p.checkIn}`} className="flex items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-valle-sand/50 text-sm font-bold text-valle-brown">
+              {p.huesped.charAt(0).toUpperCase()}
+            </span>
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-valle-dark">{p.huesped.split(' - ')[0]}</p>
+              <p className="text-xs text-valle-dark/60">
+                {ddmm(p.checkIn)} → {ddmm(p.checkOut)} · {NOMBRE[p.cabana]}
+              </p>
+            </div>
+          </li>
+        ))}
+        {s.proximos.length === 0 && <li className="text-sm text-valle-dark/60">No hay ingresos.</li>}
+      </ul>
+    </div>
+  );
+}
+
 function mover(mes: string, delta: number): string {
   const i = Number(mes.slice(0, 4)) * 12 + Number(mes.slice(5)) - 1 + delta;
   return `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, '0')}`;
@@ -202,6 +226,7 @@ export default function ResumenMesVista({
           ganancia={s.ganancia}
           gastos={s.gastos}
           libres={cal.cabana1.libres + cal.cabana2.libres}
+          proximos={<Proximos s={s} />}
         />
       ) : (
       <>
@@ -236,25 +261,7 @@ export default function ResumenMesVista({
           </p>
         </div>
 
-        <div className={tarjeta}>
-          <p className={titulo}>{s.esMesActual ? 'Próximos ingresos' : 'Ingresos del mes'}</p>
-          <ul className="mt-3 space-y-3">
-            {s.proximos.map((p) => (
-              <li key={`${p.cabana}${p.checkIn}`} className="flex items-center gap-3">
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-valle-sand/50 text-sm font-bold text-valle-brown">
-                  {p.huesped.charAt(0).toUpperCase()}
-                </span>
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-valle-dark">{p.huesped.split(' - ')[0]}</p>
-                  <p className="text-xs text-valle-dark/60">
-                    {ddmm(p.checkIn)} → {ddmm(p.checkOut)} · {NOMBRE[p.cabana]}
-                  </p>
-                </div>
-              </li>
-            ))}
-            {s.proximos.length === 0 && <li className="text-sm text-valle-dark/60">No hay ingresos.</li>}
-          </ul>
-        </div>
+        <Proximos s={s} />
       </div>
 
       <div className="grid gap-4 md:grid-cols-3">
