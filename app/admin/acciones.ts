@@ -9,7 +9,8 @@ import { leerRecibos, planSena, saldoDeReserva, siguienteNumero } from '@/lib/fa
 import { conPrecioDeNota } from '@/lib/facturacion/precio-nota';
 import { leerReservas } from '@/lib/facturacion/sync';
 import { CATEGORIAS_GASTO } from '@/lib/facturacion/analisis';
-import { guardarGasto } from '@/lib/facturacion/datos-analisis';
+import { borrarGasto, editarGasto, guardarGasto } from '@/lib/facturacion/datos-analisis';
+import type { FilaGasto } from '@/lib/facturacion/analisis';
 
 async function exigirSesion() {
   if (!(await sesionValida(cookies().get(COOKIE_SESION)?.value))) redirect('/admin/login');
@@ -45,8 +46,8 @@ export async function emitirRecibo(form: FormData) {
   redirect(`/admin/recibos/${numero}`);
 }
 
-export async function agregarGasto(form: FormData) {
-  await exigirSesion();
+// Datos del formulario de un gasto; null si algo no es válido.
+function gastoDelFormulario(form: FormData): FilaGasto | null {
   const fecha = String(form.get('fecha') ?? '');
   const concepto = String(form.get('concepto') ?? '').trim().slice(0, 200);
   const categoria = String(form.get('categoria') ?? '');
@@ -59,9 +60,42 @@ export async function agregarGasto(form: FormData) {
     ['cabana1', 'cabana2', 'Ambas'].includes(cabana) &&
     Number.isFinite(monto) &&
     monto > 0;
-  if (!valido) redirect('/admin?tab=gastos&error=gasto');
-  await guardarGasto({ fecha, concepto, categoria, cabana: cabana as 'cabana1' | 'cabana2' | 'Ambas', monto });
+  return valido ? { fecha, concepto, categoria, cabana: cabana as FilaGasto['cabana'], monto } : null;
+}
+
+// Vuelve a la pestaña Gastos con los mismos filtros que tenía.
+function volverAGastos(form: FormData): string {
+  const pedido = String(form.get('volver') ?? '');
+  return pedido.startsWith('/admin?tab=gastos') ? pedido : '/admin?tab=gastos';
+}
+
+const ID_AIRTABLE = /^rec[A-Za-z0-9]{14}$/;
+
+export async function agregarGasto(form: FormData) {
+  await exigirSesion();
+  const gasto = gastoDelFormulario(form);
+  if (!gasto) redirect('/admin?tab=gastos&error=gasto');
+  await guardarGasto(gasto);
   redirect('/admin?tab=gastos');
+}
+
+export async function modificarGasto(form: FormData) {
+  await exigirSesion();
+  const volver = volverAGastos(form);
+  const id = String(form.get('id') ?? '');
+  const gasto = gastoDelFormulario(form);
+  if (!ID_AIRTABLE.test(id) || !gasto) redirect(`${volver}&error=gasto`);
+  await editarGasto(id, gasto);
+  redirect(volver);
+}
+
+export async function eliminarGasto(form: FormData) {
+  await exigirSesion();
+  const volver = volverAGastos(form);
+  const id = String(form.get('id') ?? '');
+  if (!ID_AIRTABLE.test(id)) redirect(`${volver}&error=gasto`);
+  await borrarGasto(id);
+  redirect(volver);
 }
 
 // Marca una reserva como pagada (casilla "Pagada" en Reservas calendario) y

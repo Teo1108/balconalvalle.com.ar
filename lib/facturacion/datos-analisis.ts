@@ -1,7 +1,7 @@
 // Lectura y escritura en Airtable de las tablas de análisis:
 // "Pre-reservas registro" y "Gastos".
 import type { CabinId } from '@/lib/disponibilidad';
-import { actualizar, crear, listar, TABLAS } from './airtable';
+import { actualizar, borrar, crear, listar, TABLAS } from './airtable';
 import { planificarPreReservas, type EstadoPreReserva, type FilaGasto, type FilaPreReserva } from './analisis';
 import { leerPreReservasConEstado } from './recibos';
 import type { FilaReserva } from './sync';
@@ -59,8 +59,22 @@ export async function leerGastos(): Promise<FilaGasto[]> {
   }));
 }
 
+const camposGasto = (g: FilaGasto) => ({
+  Concepto: g.concepto,
+  Fecha: g.fecha,
+  'Categoría': g.categoria,
+  'Cabaña': g.cabana,
+  'Monto (ARS)': g.monto,
+});
+
 export async function guardarGasto(g: FilaGasto): Promise<void> {
-  await crear(TABLAS.gastos, [
-    { Concepto: g.concepto, Fecha: g.fecha, 'Categoría': g.categoria, 'Cabaña': g.cabana, 'Monto (ARS)': g.monto },
-  ]);
+  await crear(TABLAS.gastos, [camposGasto(g)]);
+}
+
+export async function editarGasto(id: string, g: FilaGasto): Promise<void> {
+  await actualizar(TABLAS.gastos, [{ id, fields: camposGasto(g) }]);
+}
+
+export async function borrarGasto(id: string): Promise<void> {
+  await borrar(TABLAS.gastos, [id]);
 }

@@ -57,3 +57,10 @@ export async function crear(tabla: string, filas: object[]): Promise<void> {
 export async function actualizar(tabla: string, filas: Array<{ id: string; fields: object }>): Promise<void> {
   await escribirEnLotes(tabla, 'PATCH', filas);
 }
+
+export async function borrar(tabla: string, ids: string[]): Promise<void> {
+  for (let i = 0; i < ids.length; i += LOTE) {
+    const q = new URLSearchParams(ids.slice(i, i + LOTE).map((id) => ['records[]', id]));
+    await pedir(`${urlTabla(tabla)}?${q.toString()}`, { method: 'DELETE' });
+  }
+}

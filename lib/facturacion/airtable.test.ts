@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { actualizar, crear, listar } from './airtable';
+import { actualizar, borrar, crear, listar } from './airtable';
 
 type Llamada = { url: string; method: string; body?: { records: unknown[] } };
 
@@ -43,6 +43,15 @@ describe('cliente Airtable', () => {
     const llamadas = stubFetch([]);
     await actualizar('tblX', Array.from({ length: 11 }, (_, i) => ({ id: `rec${i}`, fields: {} })));
     expect(llamadas.map((l) => [l.method, l.body!.records.length])).toEqual([['PATCH', 10], ['PATCH', 1]]);
+  });
+
+  it('borrar usa DELETE con los ids en la URL, en lotes de a 10', async () => {
+    const llamadas = stubFetch([]);
+    await borrar('tblX', Array.from({ length: 12 }, (_, i) => `rec${i}`));
+    expect(llamadas.map((l) => l.method)).toEqual(['DELETE', 'DELETE']);
+    expect(llamadas[0].url).toContain('records%5B%5D=rec0');
+    expect(llamadas[1].url).toContain('records%5B%5D=rec11');
+    expect(llamadas[1].url).not.toContain('rec9');
   });
 
   it('falla si no hay token', async () => {

@@ -24,7 +24,8 @@ import {
 } from '@/lib/facturacion/analisis';
 import { leerGastos, leerRegistroPreReservas } from '@/lib/facturacion/datos-analisis';
 import EditarReserva from '@/components/admin/editar-reserva';
-import { agregarGasto, emitirRecibo, marcarPagada, modificarReserva, salir } from './acciones';
+import AccionesGasto from '@/components/admin/acciones-gasto';
+import { agregarGasto, eliminarGasto, emitirRecibo, modificarGasto, marcarPagada, modificarReserva, salir } from './acciones';
 
 const PESTANAS = [
   ['resumen', 'Resumen'],
@@ -532,7 +533,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                 <th className="pr-3">Concepto</th>
                 <th className="pr-3">Categoría</th>
                 <th className="pr-3">Cabaña</th>
-                <th>Monto</th>
+                <th className="pr-3">Monto</th>
+                <th />
               </tr>
             </thead>
             <tbody>
@@ -542,12 +544,21 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                   <td className="pr-3">{g.concepto}</td>
                   <td className="pr-3">{g.categoria}</td>
                   <td className="pr-3">{g.cabana === 'Ambas' ? 'Ambas' : NOMBRE_CABANA[g.cabana]}</td>
-                  <td>{pesos(g.monto)}</td>
+                  <td className="pr-3">{pesos(g.monto)}</td>
+                  <td>
+                    <AccionesGasto
+                      g={g}
+                      categorias={CATEGORIAS_GASTO}
+                      volver={urlTab('gastos')}
+                      modificar={modificarGasto}
+                      eliminar={eliminarGasto}
+                    />
+                  </td>
                 </tr>
               ))}
               {gastosPeriodo.length === 0 && (
                 <tr>
-                  <td colSpan={5} className="py-6 text-center text-valle-dark/60">No hay gastos en este período.</td>
+                  <td colSpan={6} className="py-6 text-center text-valle-dark/60">No hay gastos en este período.</td>
                 </tr>
               )}
             </tbody>
