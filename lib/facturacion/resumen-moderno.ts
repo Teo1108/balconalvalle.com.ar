@@ -10,6 +10,7 @@ export type DatosModernos = {
   facturado: number[]; // 12 meses del año del mes elegido (realizado + aprox.)
   facturadoAnterior: number[]; // 12 meses del año anterior
   futuroDesde: number; // índice del primer mes que es todo futuro (12 = ninguno)
+  futuroDesdeAnterior: number; // lo mismo para el año anterior
   calor: number[][]; // [mes 0-11][día L..D] noches ocupadas, sumando las dos cabañas
   origen: Array<{ canal: string; noches: number }>;
   ultimos3: number[]; // facturado de los 3 meses que terminan en el elegido
@@ -42,7 +43,7 @@ export function datosModernos(d: DatosResumen, s: ResumenMes): DatosModernos {
   const mesHoy = Number(d.hoy.slice(5, 7)) - 1;
   const facturado = serieAnual(d, anio);
   const facturadoAnterior = serieAnual(d, anio - 1);
-  const futuroDesde = anio < anioHoy ? 12 : anio > anioHoy ? 0 : mesHoy + 1;
+  const desdeFuturo = (a: number) => (a < anioHoy ? 12 : a > anioHoy ? 0 : mesHoy + 1);
   const ultimos3 = [-2, -1, 0].map((k) => {
     const i = mesElegido + k;
     return i >= 0 ? (facturado[i] ?? 0) : (facturadoAnterior[12 + i] ?? 0);
@@ -51,7 +52,8 @@ export function datosModernos(d: DatosResumen, s: ResumenMes): DatosModernos {
     anio,
     facturado,
     facturadoAnterior,
-    futuroDesde,
+    futuroDesde: desdeFuturo(anio),
+    futuroDesdeAnterior: desdeFuturo(anio - 1),
     calor: calorAnual(d.reservas, anio),
     origen: origenes(d.reservas, s.desde, s.hasta).map((o) => ({ canal: o.canal, noches: o.noches })).filter((o) => o.noches > 0),
     ultimos3,

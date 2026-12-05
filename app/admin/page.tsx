@@ -6,6 +6,7 @@ import GraficoComparacion from '@/components/admin/grafico-comparacion';
 import GraficoOcupacion from '@/components/admin/grafico-ocupacion';
 import ResumenMesVista from '@/components/admin/resumen-mes';
 import { resumenDelMes } from '@/lib/facturacion/resumen';
+import { datosModernos } from '@/lib/facturacion/resumen-moderno';
 import { comparacionAnual, estadiaPromedio, huecos, nochesLibres, ocupacionPorMes } from '@/lib/facturacion/indicadores';
 import type { CabinId } from '@/lib/disponibilidad';
 import { getMonthAvailability, todayAR } from '@/lib/disponibilidad';
@@ -27,6 +28,7 @@ import { agregarGasto, emitirRecibo, marcarPagada, modificarReserva, salir } fro
 
 const PESTANAS = [
   ['resumen', 'Resumen'],
+  ['resumen2', 'Resumen moderno'],
   ['facturacion', 'Facturación'],
   ['calendario', 'Calendario'],
   ['ocupacion', 'Ocupación'],
@@ -113,10 +115,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
   const resultado = ganancia({ gastos, facturado: totales.realizado, cobrado: totales.cobrado, desde, hasta, cabana });
 
   // Resumen: números desde Airtable; días ocupados en vivo, igual que /calendario.
-  const resumen =
-    tab === 'resumen'
-      ? resumenDelMes({ hoy, tarifas, reservas, preReservas, recibos, registroPreReservas, gastos }, searchParams.mes)
-      : null;
+  const datosResumen = { hoy, tarifas, reservas, preReservas, recibos, registroPreReservas, gastos };
+  const resumen = tab === 'resumen' || tab === 'resumen2' ? resumenDelMes(datosResumen, searchParams.mes) : null;
+  const moderno = resumen && tab === 'resumen2' ? datosModernos(datosResumen, resumen) : undefined;
   const vivo = resumen ? await getMonthAvailability(+resumen.mes.slice(0, 4), +resumen.mes.slice(5)) : [];
 
   const urlTab = (t: Pestana) => {
@@ -144,7 +145,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         </p>
       )}
 
-      {resumen && <ResumenMesVista s={resumen} hoy={hoy} vivo={vivo} marcarPagada={marcarPagada} modificar={modificarReserva} />}
+      {resumen && <ResumenMesVista s={resumen} hoy={hoy} vivo={vivo} marcarPagada={marcarPagada} modificar={modificarReserva} moderno={moderno} />}
 
       {tab === 'calendario' && (
         <CalendarioAdmin
@@ -155,7 +156,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         />
       )}
 
-      {tab !== 'calendario' && tab !== 'resumen' && (
+      {tab !== 'calendario' && !resumen && (
       <form className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 shadow">
         <input type="hidden" name="tab" value={tab} />
         <label className="text-sm">

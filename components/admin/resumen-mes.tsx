@@ -5,7 +5,9 @@ import type { CabinId, CabinMonth } from '@/lib/disponibilidad';
 import { fechasEntre } from '@/lib/facturacion/indicadores';
 import { libresRestantes, type ResumenMes } from '@/lib/facturacion/resumen';
 import EditarReserva from './editar-reserva';
+import type { DatosModernos } from '@/lib/facturacion/resumen-moderno';
 import { BarrasPorCabana, LineaAcumulada } from './graficos-resumen';
+import GraficosModernos from './graficos-modernos';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const DIAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
@@ -82,7 +84,7 @@ function mover(mes: string, delta: number): string {
 // Reservas con ingreso en los últimos 3 días que todavía no se marcaron como pagadas.
 type Accion = (form: FormData) => Promise<void>;
 
-function PorCobrar({ s, marcarPagada, modificar }: { s: ResumenMes; marcarPagada: Accion; modificar: Accion }) {
+function PorCobrar({ s, tab, marcarPagada, modificar }: { s: ResumenMes; tab: string; marcarPagada: Accion; modificar: Accion }) {
   const fecha = (f: string) => `${ddmm(f)}/${f.slice(0, 4)}`;
   return (
     <div className={tarjeta}>
@@ -116,11 +118,12 @@ function PorCobrar({ s, marcarPagada, modificar }: { s: ResumenMes; marcarPagada
                 <td className="pr-3">{r.estado}</td>
                 <td className="max-w-xs whitespace-pre-line pr-3 text-xs text-valle-dark/80">{r.descripcion || '—'}</td>
                 <td className="flex gap-2 py-1">
-                  <EditarReserva r={r} sena={r.recibido} volver={`/admin?tab=resumen&mes=${s.mes}`} accion={modificar} />
+                  <EditarReserva r={r} sena={r.recibido} volver={`/admin?tab=${tab}&mes=${s.mes}`} accion={modificar} />
                   {r.id && (
                     <form action={marcarPagada}>
                       <input type="hidden" name="id" value={r.id} />
                       <input type="hidden" name="mes" value={s.mes} />
+                      <input type="hidden" name="tab" value={tab} />
                       <button className="rounded-full bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700">
                         Pagada
                       </button>
@@ -149,13 +152,16 @@ export default function ResumenMesVista({
   vivo,
   marcarPagada,
   modificar,
+  moderno,
 }: {
   s: ResumenMes;
   hoy: string;
   vivo: CabinMonth[];
   marcarPagada: Accion;
   modificar: Accion;
+  moderno?: DatosModernos; // con datos: versión con gráficos modernos (pestaña resumen2)
 }) {
+  const tab = moderno ? 'resumen2' : 'resumen';
   const cal = Object.fromEntries(
     (['cabana1', 'cabana2'] as const).map((c) => {
       const busy = vivo.find((v) => v.id === c)?.busyNights;
@@ -164,7 +170,7 @@ export default function ResumenMesVista({
     }),
   ) as Record<CabinId, { ocupadas: Set<string>; enVivo: boolean; libres: number }>;
   const nombreMes = `${MESES[Number(s.mes.slice(5)) - 1]} ${s.mes.slice(0, 4)}`;
-  const url = (m: string) => `/admin?tab=resumen&mes=${m}`;
+  const url = (m: string) => `/admin?tab=${tab}&mes=${m}`;
   const flecha = 'inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-valle-dark shadow-sm ring-1 ring-valle-sand/40 hover:bg-valle-sand/30';
   const variacion =
     s.variacion === null ? 'Sin datos del mes anterior' : `${s.variacion >= 0 ? '+' : ''}${s.variacion}% vs. mes anterior`;
@@ -177,14 +183,28 @@ export default function ResumenMesVista({
         <h2 className="min-w-[14rem] text-center text-2xl font-bold text-valle-dark">Resumen de {nombreMes}</h2>
         <Link href={url(mover(s.mes, 1))} className={flecha} aria-label="Mes siguiente"><ChevronRight size={20} /></Link>
         {!s.esMesActual && (
-          <Link href="/admin?tab=resumen" className="rounded-full bg-valle-brown px-4 py-2 text-sm font-semibold text-valle-cream">
+          <Link href={`/admin?tab=${tab}`} className="rounded-full bg-valle-brown px-4 py-2 text-sm font-semibold text-valle-cream">
             Volver al mes actual
           </Link>
         )}
       </div>
 
-      <PorCobrar s={s} marcarPagada={marcarPagada} modificar={modificar} />
+      <PorCobrar s={s} tab={tab} marcarPagada={marcarPagada} modificar={modificar} />
 
+      {moderno ? (
+        <GraficosModernos
+          d={moderno}
+          mes={Number(s.mes.slice(5)) - 1}
+          totalMes={s.totalMes}
+          variacion={s.variacion}
+          porDia={s.porDia.map((p) => p.acumulado)}
+          ocupacion={(['cabana1', 'cabana2'] as const).map((c) => ({ nombre: NOMBRE[c], pct: s.ocupacion[c] }))}
+          ganancia={s.ganancia}
+          gastos={s.gastos}
+          libres={cal.cabana1.libres + cal.cabana2.libres}
+        />
+      ) : (
+      <>
       <div className="grid gap-4 md:grid-cols-3">
         <div className={tarjeta}>
           <p className={titulo}>Facturado del mes</p>
@@ -258,6 +278,8 @@ export default function ResumenMesVista({
           </div>
         </div>
       </div>
+      </>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2">
         <Calendario cabana="cabana1" s={s} hoy={hoy} {...cal.cabana1} />

@@ -70,7 +70,8 @@ export async function marcarPagada(form: FormData) {
   await exigirSesion();
   const id = String(form.get('id') ?? '');
   const mes = String(form.get('mes') ?? '');
-  const volver = /^\d{4}-\d{2}$/.test(mes) ? `/admin?tab=resumen&mes=${mes}` : '/admin?tab=resumen';
+  const tab = form.get('tab') === 'resumen2' ? 'resumen2' : 'resumen';
+  const volver = /^\d{4}-\d{2}$/.test(mes) ? `/admin?tab=${tab}&mes=${mes}` : `/admin?tab=${tab}`;
   if (!/^rec[A-Za-z0-9]{14}$/.test(id)) redirect(`${volver}&error=pagada`);
 
   const [reservas, recibos] = await Promise.all([leerReservas().then(conPrecioDeNota), leerRecibos()]);

@@ -44,6 +44,10 @@ describe('datosModernos', () => {
 
   it('marca como futuros los meses después del actual', () => {
     expect(m.futuroDesde).toBe(3);
+    expect(m.futuroDesdeAnterior).toBe(12);
+    const proximo = datosModernos(d, resumenDelMes(d, `${m.anio + 1}-01`));
+    expect(proximo.futuroDesde).toBe(0);
+    expect(proximo.futuroDesdeAnterior).toBe(3);
   });
 
   it('los últimos 3 meses cruzan al año anterior', () => {
