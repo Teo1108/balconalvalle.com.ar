@@ -76,6 +76,17 @@ function Calendario({
   );
 }
 
+function PreReservas({ s }: { s: ResumenMes }) {
+  return (
+    <div className={tarjeta}>
+      <p className={titulo}>Pre-reservas del mes</p>
+      <p className="mt-2 text-sm text-valle-dark">
+        <b>{s.preReservas.pendientes}</b> pendientes · <b>{s.preReservas.pagadas}</b> pagadas · <b>{s.preReservas.vencidas}</b> vencidas
+      </p>
+    </div>
+  );
+}
+
 function Proximos({ s }: { s: ResumenMes }) {
   return (
     <div className={tarjeta}>
@@ -220,6 +231,8 @@ export default function ResumenMesVista({
           d={moderno}
           mes={Number(s.mes.slice(5)) - 1}
           totalMes={s.totalMes}
+          realizado={s.totales.realizado}
+          aprox={s.totales.aprox}
           variacion={s.variacion}
           porDia={s.porDia.map((p) => p.acumulado)}
           ocupacion={(['cabana1', 'cabana2'] as const).map((c) => ({ nombre: NOMBRE[c], pct: s.ocupacion[c] }))}
@@ -228,7 +241,18 @@ export default function ResumenMesVista({
           libres={cal.cabana1.libres + cal.cabana2.libres}
           proximos={<Proximos s={s} />}
         />
-      ) : (
+      ) : null}
+      {moderno && (
+        <div className="grid gap-4 md:grid-cols-3">
+          <div className={`${tarjeta} md:col-span-2`}>
+            <p className={titulo}>Facturado por cabaña</p>
+            <BarrasPorCabana datos={barras} />
+            <p className="text-xs text-valle-dark/60">Las noches futuras son aproximadas: el huésped puede cancelar.</p>
+          </div>
+          <PreReservas s={s} />
+        </div>
+      )}
+      {!moderno && (
       <>
       <div className="grid gap-4 md:grid-cols-3">
         <div className={tarjeta}>
@@ -277,12 +301,7 @@ export default function ResumenMesVista({
             <p className="text-sm text-valle-dark">Ganancia (sobre lo realizado): <b>{pesos(s.ganancia)}</b></p>
             <Link href="/admin?tab=gastos" className="mt-2 inline-block text-xs font-semibold text-valle-brown underline">Ver gastos</Link>
           </div>
-          <div className={tarjeta}>
-            <p className={titulo}>Pre-reservas del mes</p>
-            <p className="mt-2 text-sm text-valle-dark">
-              <b>{s.preReservas.pendientes}</b> pendientes · <b>{s.preReservas.pagadas}</b> pagadas · <b>{s.preReservas.vencidas}</b> vencidas
-            </p>
-          </div>
+          <PreReservas s={s} />
         </div>
       </div>
       </>

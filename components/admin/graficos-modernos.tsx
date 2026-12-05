@@ -3,6 +3,7 @@
 // Gráficos del "Resumen moderno": tarjetas con números que suben, medidor de
 // ocupación, el año mes a mes, mapa de calor y dona de origen.
 import { useEffect, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { animate, motion, useMotionValue, useTransform } from 'framer-motion';
 import type { DatosModernos } from '@/lib/facturacion/resumen-moderno';
 
@@ -354,6 +355,8 @@ export default function GraficosModernos({
   d,
   mes,
   totalMes,
+  realizado,
+  aprox,
   variacion,
   porDia,
   ocupacion,
@@ -365,6 +368,8 @@ export default function GraficosModernos({
   d: DatosModernos;
   mes: number; // 0-11, el mes elegido
   totalMes: number;
+  realizado: number;
+  aprox: number;
   variacion: number | null;
   porDia: number[];
   ocupacion: Array<{ nombre: string; pct: number }>;
@@ -388,6 +393,9 @@ export default function GraficosModernos({
           </p>
           <p className={`text-xs ${variacion !== null && variacion < 0 ? 'text-red-700' : 'text-[#3f7d58]'}`}>{textoVariacion}</p>
           <Spark datos={porDia} />
+          <p className="text-xs text-valle-dark/60">
+            Realizado {pesos(realizado)} · aprox. {pesos(aprox)}
+          </p>
         </div>
         <div className={tarjeta}>
           <p className={titulo}>Ocupación del mes</p>
@@ -406,6 +414,7 @@ export default function GraficosModernos({
           </p>
           <p className="text-xs text-valle-dark/60">Gastos {pesos(gastos)} · facturado últimos 3 meses:</p>
           <MiniBarras datos={d.ultimos3} etiquetas={etiquetas3} />
+          <Link href="/admin?tab=gastos" className="mt-2 inline-block text-xs font-semibold text-valle-brown underline">Ver gastos</Link>
         </div>
         <div className={tarjeta}>
           <p className={titulo}>Noches libres que quedan</p>
