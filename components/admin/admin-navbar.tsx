@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import { useFormStatus } from 'react-dom';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
@@ -11,6 +12,7 @@ import {
   Compass,
   LayoutDashboard,
   LogOut,
+  RefreshCw,
   Menu,
   Receipt,
   Sparkles,
@@ -21,6 +23,17 @@ import {
 } from 'lucide-react';
 
 export type PestanaAdmin = { id: string; label: string; href: string };
+
+// Botón de "Actualizar reservas": gira mientras sincroniza.
+function BotonSync({ clase, tamano }: { clase: string; tamano: number }) {
+  const { pending } = useFormStatus();
+  return (
+    <button disabled={pending} className={`${clase} disabled:opacity-70`} title="Copiar ahora las reservas de los calendarios a Airtable">
+      <RefreshCw size={tamano} className={pending ? 'animate-spin' : ''} />
+      {pending ? 'Actualizando…' : 'Actualizar reservas'}
+    </button>
+  );
+}
 
 type Item = { id: string; descripcion: string; icono: LucideIcon };
 const GRUPOS: Array<{ id: string; label: string; items: Item[] }> = [
@@ -57,10 +70,14 @@ export default function AdminNavbar({
   pestanas,
   activa,
   salir,
+  sincronizar,
+  volver,
 }: {
   pestanas: PestanaAdmin[];
   activa: string;
   salir: () => Promise<void>;
+  sincronizar: (form: FormData) => Promise<void>;
+  volver: string; // la página actual, para volver después de sincronizar
 }) {
   const [abierto, setAbierto] = useState<string | null>(null);
   const [movil, setMovil] = useState(false);
@@ -176,6 +193,13 @@ export default function AdminNavbar({
         </div>
 
         <div className="flex items-center gap-2">
+          <form action={sincronizar} className="hidden md:block">
+            <input type="hidden" name="volver" value={volver} />
+            <BotonSync
+              tamano={15}
+              clase={`flex items-center gap-1.5 rounded-xl bg-black/20 px-3 py-2 text-sm font-medium text-valle-cream/85 hover:text-valle-cream ${SOMBRA_CANAL}`}
+            />
+          </form>
           <form action={salir} className="hidden md:block">
             <button
               className={`flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-[#9a3a29] to-valle-brown px-4 py-2 text-sm font-semibold text-valle-cream transition-transform active:translate-y-px ${SOMBRA_BOTON}`}
@@ -272,6 +296,13 @@ export default function AdminNavbar({
                   </AnimatePresence>
                 </div>
               ))}
+              <form action={sincronizar}>
+                <input type="hidden" name="volver" value={volver} />
+                <BotonSync
+                  tamano={16}
+                  clase={`mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-black/15 px-4 py-3 font-semibold text-valle-cream ${SOMBRA_CANAL}`}
+                />
+              </form>
               <form action={salir}>
                 <button className={`mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#9a3a29] to-valle-brown px-4 py-3 font-semibold text-valle-cream ${SOMBRA_BOTON}`}>
                   <LogOut size={16} /> Salir

@@ -25,7 +25,7 @@ import {
 import { leerGastos, leerRegistroPreReservas } from '@/lib/facturacion/datos-analisis';
 import EditarReserva from '@/components/admin/editar-reserva';
 import AccionesGasto from '@/components/admin/acciones-gasto';
-import { agregarGasto, eliminarGasto, emitirRecibo, modificarGasto, marcarPagada, modificarReserva, salir } from './acciones';
+import { agregarGasto, eliminarGasto, emitirRecibo, modificarGasto, marcarPagada, modificarReserva, salir, sincronizarAhora } from './acciones';
 
 const PESTANAS = [
   ['resumen', 'Resumen'],
@@ -52,7 +52,29 @@ function rangoPorDefecto(hoy: string): { desde: string; hasta: string } {
   return { desde, hasta };
 }
 
-type Params = { tab?: string; mes?: string; agrupacion?: string; desde?: string; hasta?: string; cabana?: string; error?: string };
+type Params = { tab?: string; mes?: string; agrupacion?: string; desde?: string; hasta?: string; cabana?: string; error?: string; sync?: string };
+
+// Resultado del botón "Actualizar reservas" (?sync=ok-creadas-actualizadas-canceladas-fallidas).
+function AvisoSync({ codigo }: { codigo: string }) {
+  if (codigo === 'local') {
+    return (
+      <p className="rounded-lg bg-amber-100 px-4 py-2 text-amber-900">
+        En localhost no se actualizan las reservas (podría copiar calendarios de prueba a Airtable). Usalo en la web publicada.
+      </p>
+    );
+  }
+  const [estado, creadas, actualizadas, canceladas, fallidas] = codigo.split('-');
+  if (estado !== 'ok') {
+    return <p className="rounded-lg bg-red-100 px-4 py-2 text-red-800">No se pudieron actualizar las reservas. Probá de nuevo en un rato.</p>;
+  }
+  const nombres = (fallidas ?? '').split('.').filter(Boolean).map((c) => NOMBRE_CABANA[c as CabinId] ?? c);
+  return (
+    <p className={`rounded-lg px-4 py-2 ${nombres.length ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'}`}>
+      Reservas actualizadas: {creadas} nuevas, {actualizadas} modificadas, {canceladas} canceladas.
+      {nombres.length > 0 && ` No se pudo leer el calendario de ${nombres.join(' y ')}: sus reservas no se tocaron.`}
+    </p>
+  );
+}
 
 export default async function AdminPage({ searchParams }: { searchParams: Params }) {
   const hoy = todayAR();
@@ -126,13 +148,22 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
     return `/admin?${q.toString()}`;
   };
 
+  // La página que se está viendo, sin avisos, para volver a ella tras una acción.
+  const urlActual = `/admin?${new URLSearchParams(
+    Object.entries(searchParams).filter(([k, v]) => k !== 'error' && k !== 'sync' && typeof v === 'string') as [string, string][],
+  ).toString() || 'tab=resumen'}`;
+
   return (
     <main className="mx-auto max-w-6xl space-y-8 px-4 py-8">
       <AdminNavbar
         pestanas={PESTANAS.map(([t, nombre]) => ({ id: t, label: nombre, href: urlTab(t) }))}
         activa={tab}
         salir={salir}
+        sincronizar={sincronizarAhora}
+        volver={urlActual}
       />
+
+      {searchParams.sync && <AvisoSync codigo={searchParams.sync} />}
 
       {searchParams.error && (
         <p className="rounded-lg bg-red-100 px-4 py-2 text-red-800">

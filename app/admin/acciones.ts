@@ -4,10 +4,10 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { COOKIE_SESION, sesionValida } from '@/lib/admin-auth';
 import { actualizar, crear, TABLAS } from '@/lib/facturacion/airtable';
-import { CABIN_IDS, todayAR } from '@/lib/disponibilidad';
+import { CABIN_IDS, CABINS, todayAR } from '@/lib/disponibilidad';
 import { leerRecibos, planSena, saldoDeReserva, siguienteNumero } from '@/lib/facturacion/recibos';
 import { conPrecioDeNota } from '@/lib/facturacion/precio-nota';
-import { leerReservas } from '@/lib/facturacion/sync';
+import { ejecutarSync, leerReservas } from '@/lib/facturacion/sync';
 import { CATEGORIAS_GASTO } from '@/lib/facturacion/analisis';
 import { borrarGasto, editarGasto, guardarGasto } from '@/lib/facturacion/datos-analisis';
 import type { FilaGasto } from '@/lib/facturacion/analisis';
@@ -180,6 +180,28 @@ export async function modificarReserva(form: FormData) {
     }
   }
   redirect(volver);
+}
+
+// Botón "Actualizar reservas": lo mismo que corre GitHub todos los días a las 6.
+// Solo en la web publicada: en localhost puede haber calendarios de prueba
+// (.env.local) que copiarían reservas falsas a Airtable.
+export async function sincronizarAhora(form: FormData) {
+  await exigirSesion();
+  const pedido = String(form.get('volver') ?? '');
+  const base = pedido.startsWith('/admin?') ? pedido : '/admin?tab=resumen';
+  if (process.env.VERCEL_ENV !== 'production') redirect(`${base}&sync=local`);
+  let resultado: string;
+  try {
+    const r = await ejecutarSync();
+    // Las cabañas espejo siempre figuran como "fallidas" a propósito: no es un error.
+    const espejos = CABINS.filter((c) => c.espejo).map((c) => c.id);
+    const fallidas = r.cabanasFallidas.filter((c) => !espejos.includes(c));
+    resultado = ['ok', r.creadas, r.actualizadas, r.canceladas, fallidas.join('.')].join('-');
+  } catch (err) {
+    console.error('[sincronizar-ahora]', err);
+    resultado = 'error';
+  }
+  redirect(`${base}&sync=${resultado}`);
 }
 
 export async function salir() {
