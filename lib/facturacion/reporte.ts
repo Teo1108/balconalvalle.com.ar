@@ -94,9 +94,8 @@ export function armarReporte(p: {
     reservas.some((r) => r.cabana === pre.cabana && r.checkIn < pre.checkOut && pre.checkIn < r.checkOut);
   for (const pre of p.preReservas.filter(deLaCabana)) {
     if (uids.has(pre.eventId) || yaReservada(pre)) continue;
-    const precio = precioSeguro(pre.checkIn, p.tarifas);
     for (const noche of nochesDe(pre.checkIn, pre.checkOut)) {
-      if (enRango(noche) && noche >= p.hoy) balde(noche).aprox += precio;
+      if (enRango(noche) && noche >= p.hoy) balde(noche).aprox += precioSeguro(noche, p.tarifas);
     }
   }
 
