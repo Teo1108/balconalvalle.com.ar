@@ -17,6 +17,7 @@ import {
   Receipt,
   Sparkles,
   Users,
+  Tag,
   Wallet,
   X,
   type LucideIcon,
@@ -44,6 +45,7 @@ const GRUPOS: Array<{ id: string; label: string; items: Item[] }> = [
       { id: 'facturacion', descripcion: 'Realizado, aprox. y cobrado; año contra año', icono: BarChart3 },
       { id: 'recibos', descripcion: 'Reservas para cobrar y recibos emitidos', icono: Receipt },
       { id: 'gastos', descripcion: 'Gastos por categoría y ganancia real', icono: Wallet },
+      { id: 'precios', descripcion: 'Precio por noche y meses de cada temporada', icono: Tag },
     ],
   },
   {

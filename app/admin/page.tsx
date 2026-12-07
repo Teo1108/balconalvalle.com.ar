@@ -25,7 +25,8 @@ import {
 import { leerGastos, leerRegistroPreReservas } from '@/lib/facturacion/datos-analisis';
 import EditarReserva from '@/components/admin/editar-reserva';
 import AccionesGasto from '@/components/admin/acciones-gasto';
-import { agregarGasto, eliminarGasto, emitirRecibo, modificarGasto, marcarPagada, modificarReserva, salir, sincronizarAhora } from './acciones';
+import PreciosForm from '@/components/admin/precios-form';
+import { agregarGasto, eliminarGasto, emitirRecibo, guardarPrecios, modificarGasto, marcarPagada, modificarReserva, salir, sincronizarAhora } from './acciones';
 
 const PESTANAS = [
   ['resumen', 'Resumen'],
@@ -37,6 +38,7 @@ const PESTANAS = [
   ['huespedes', 'Huéspedes'],
   ['gastos', 'Gastos'],
   ['recibos', 'Recibos'],
+  ['precios', 'Precios'],
 ] as const;
 type Pestana = (typeof PESTANAS)[number][0];
 
@@ -52,7 +54,7 @@ function rangoPorDefecto(hoy: string): { desde: string; hasta: string } {
   return { desde, hasta };
 }
 
-type Params = { tab?: string; mes?: string; agrupacion?: string; desde?: string; hasta?: string; cabana?: string; error?: string; sync?: string };
+type Params = { tab?: string; mes?: string; agrupacion?: string; desde?: string; hasta?: string; cabana?: string; error?: string; sync?: string; ok?: string };
 
 // Resultado del botón "Actualizar reservas" (?sync=ok-creadas-actualizadas-canceladas-fallidas).
 function AvisoSync({ codigo }: { codigo: string }) {
@@ -150,7 +152,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
 
   // La página que se está viendo, sin avisos, para volver a ella tras una acción.
   const urlActual = `/admin?${new URLSearchParams(
-    Object.entries(searchParams).filter(([k, v]) => k !== 'error' && k !== 'sync' && typeof v === 'string') as [string, string][],
+    Object.entries(searchParams).filter(([k, v]) => k !== 'error' && k !== 'sync' && k !== 'ok' && typeof v === 'string') as [string, string][],
   ).toString() || 'tab=resumen'}`;
 
   return (
@@ -169,6 +171,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         <p className="rounded-lg bg-red-100 px-4 py-2 text-red-800">
           {searchParams.error === 'gasto'
             ? 'No se pudo guardar el gasto: revisá los datos.'
+            : searchParams.error === 'precios'
+              ? 'No se guardaron los precios: cada precio tiene que ser mayor a 0 y cada mes tiene que tener temporada.'
             : searchParams.error === 'pagada'
               ? 'No se pudo marcar la reserva como pagada.'
               : searchParams.error === 'modificar'
@@ -497,6 +501,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         </div>
       </section>
       )}
+
+      {tab === 'precios' && <PreciosForm tarifas={tarifas} guardar={guardarPrecios} ok={searchParams.ok === '1'} />}
 
       {tab === 'gastos' && (
       <section className="space-y-4">

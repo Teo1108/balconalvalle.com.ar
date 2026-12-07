@@ -4,7 +4,7 @@ import { todayAR } from '@/lib/disponibilidad';
 import { actualizar, crear, listar, TABLAS } from './airtable';
 import { sincronizarPreReservas } from './datos-analisis';
 import { leerEventosCabanas, type EventoCabana, type Origen } from './eventos';
-import { noches, precioEstadia, tarifaDesdeAirtable, type Tarifa } from './tarifas';
+import { camposTarifa, noches, precioEstadia, tarifaDesdeAirtable, type Tarifa } from './tarifas';
 
 export type EstadoReserva = 'Futura' | 'Realizada' | 'Cancelada';
 
@@ -153,6 +153,17 @@ function aCampos(f: FilaReserva, ahora: string): CamposReserva {
 
 export async function leerTarifas(): Promise<Tarifa[]> {
   return (await listar<Record<string, unknown>>(TABLAS.tarifas)).map((r) => tarifaDesdeAirtable(r.fields));
+}
+
+// Guarda las 3 temporadas en Tarifas: actualiza la fila de cada temporada y
+// crea la que falte.
+export async function guardarTarifas(tarifas: Tarifa[]): Promise<void> {
+  const filas = await listar<Record<string, unknown>>(TABLAS.tarifas);
+  const idDe = new Map(filas.map((f) => [String(f.fields.Temporada ?? ''), f.id]));
+  const cambios = tarifas.filter((t) => idDe.has(t.temporada)).map((t) => ({ id: idDe.get(t.temporada)!, fields: camposTarifa(t) }));
+  const nuevas = tarifas.filter((t) => !idDe.has(t.temporada)).map(camposTarifa);
+  if (cambios.length) await actualizar(TABLAS.tarifas, cambios);
+  if (nuevas.length) await crear(TABLAS.tarifas, nuevas);
 }
 
 export async function leerReservas(): Promise<FilaReserva[]> {

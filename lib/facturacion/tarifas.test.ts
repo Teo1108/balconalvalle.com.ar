@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { desglosePrecio, noches, precioEstadia, precioNoche, tarifaDesdeAirtable, type Tarifa } from './tarifas';
+import {
+  camposTarifa,
+  desglosePrecio,
+  noches,
+  precioEstadia,
+  precioNoche,
+  tarifaDesdeAirtable,
+  tarifasDelFormulario,
+  textoTarifas,
+  type Tarifa,
+} from './tarifas';
 
 const T: Tarifa[] = [
   { temporada: 'Alta', meses: [1, 2, 7, 8], precioNoche: 99900 },
@@ -33,6 +43,47 @@ describe('tarifas', () => {
       { mes: 'marzo', noches: 2, precioNoche: 79900, subtotal: 159800 },
     ]);
     expect(d.texto).toBe('4 noches: febrero 2 × $99.900 = $199.800; marzo 2 × $79.900 = $159.800. Total $359.600.');
+  });
+
+  const form = (valores: Record<string, string>) => {
+    const base: Record<string, string> = { 'precio-Alta': '99.900', 'precio-Media': '79900', 'precio-Baja': '69900' };
+    for (let m = 1; m <= 12; m++) base[`mes-${m}`] = T.find((t) => t.meses.includes(m))!.temporada;
+    const todo = { ...base, ...valores };
+    return { get: (k: string) => todo[k] ?? null };
+  };
+
+  it('lee el formulario de precios (acepta puntos de miles)', () => {
+    const t = tarifasDelFormulario(form({}))!;
+    expect(t.map((x) => x.temporada)).toEqual(['Alta', 'Media', 'Baja']);
+    expect(t[0]).toEqual({ temporada: 'Alta', meses: [1, 2, 7, 8], precioNoche: 99900 });
+    expect(t[1].meses).toEqual([3, 9, 12]);
+  });
+
+  it('mover un mes de temporada', () => {
+    const t = tarifasDelFormulario(form({ 'mes-12': 'Alta' }))!;
+    expect(t[0].meses).toEqual([1, 2, 7, 8, 12]);
+    expect(t[1].meses).toEqual([3, 9]);
+  });
+
+  it('rechaza precio vacío, cero o negativo y temporada desconocida', () => {
+    expect(tarifasDelFormulario(form({ 'precio-Baja': '' }))).toBeNull();
+    expect(tarifasDelFormulario(form({ 'precio-Baja': '0' }))).toBeNull();
+    expect(tarifasDelFormulario(form({ 'precio-Baja': '-5' }))).toBeNull();
+    expect(tarifasDelFormulario(form({ 'mes-5': 'Otra' }))).toBeNull();
+  });
+
+  it('arma la lista de precios para Ellie', () => {
+    expect(textoTarifas(T)).toBe(
+      'Alta $99.900 por noche: enero, febrero, julio, agosto. Media $79.900 por noche: marzo, septiembre, diciembre. Baja $69.900 por noche: abril, mayo, junio, octubre, noviembre.',
+    );
+  });
+
+  it('arma los campos de Airtable', () => {
+    expect(camposTarifa(T[0])).toEqual({
+      Temporada: 'Alta',
+      Meses: ['Enero', 'Febrero', 'Julio', 'Agosto'],
+      'Precio por noche (ARS)': 99900,
+    });
   });
 
   it('cuenta noches entre fechas', () => {

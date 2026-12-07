@@ -63,6 +63,43 @@ export function desglosePrecio(checkIn: string, checkOut: string, tarifas: Tarif
   return { noches: n, total, tramos, texto: `${n} noches: ${detalle}. Total ${pesos(total)}.` };
 }
 
+export const TEMPORADAS = ['Alta', 'Media', 'Baja'] as const;
+
+const capitalizar = (s: string) => s[0].toUpperCase() + s.slice(1);
+
+// Formulario del admin: precio-<Temporada> y mes-1..mes-12 (valor = temporada).
+// null si algún precio no es un entero > 0 o algún mes no tiene temporada válida.
+export function tarifasDelFormulario(form: { get(k: string): unknown }): Tarifa[] | null {
+  const tarifas: Tarifa[] = [];
+  for (const temporada of TEMPORADAS) {
+    const precio = Number(String(form.get(`precio-${temporada}`) ?? '').replace(/\./g, '').trim() || NaN);
+    if (!Number.isInteger(precio) || precio <= 0) return null;
+    tarifas.push({ temporada, meses: [], precioNoche: precio });
+  }
+  for (let mes = 1; mes <= 12; mes++) {
+    const t = tarifas.find((x) => x.temporada === String(form.get(`mes-${mes}`) ?? ''));
+    if (!t) return null;
+    t.meses.push(mes);
+  }
+  return tarifas;
+}
+
+// Lista de precios por noche para Ellie, en orden Alta, Media, Baja.
+export function textoTarifas(tarifas: Tarifa[]): string {
+  return TEMPORADAS.map((nombre) => tarifas.find((t) => t.temporada === nombre))
+    .filter((t): t is Tarifa => !!t)
+    .map((t) => `${t.temporada} ${pesos(t.precioNoche)} por noche: ${[...t.meses].sort((a, b) => a - b).map((m) => MESES[m - 1]).join(', ')}.`)
+    .join(' ');
+}
+
+export function camposTarifa(t: Tarifa): { Temporada: string; Meses: string[]; 'Precio por noche (ARS)': number } {
+  return {
+    Temporada: t.temporada,
+    Meses: [...t.meses].sort((a, b) => a - b).map((m) => capitalizar(MESES[m - 1])),
+    'Precio por noche (ARS)': t.precioNoche,
+  };
+}
+
 export function tarifaDesdeAirtable(fields: Record<string, unknown>): Tarifa {
   const meses = ((fields.Meses as string[] | undefined) ?? []).map((m) => MESES.indexOf(m.toLowerCase()) + 1);
   return {

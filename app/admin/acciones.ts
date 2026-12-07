@@ -7,7 +7,8 @@ import { actualizar, crear, TABLAS } from '@/lib/facturacion/airtable';
 import { CABIN_IDS, CABINS, todayAR } from '@/lib/disponibilidad';
 import { leerRecibos, planSena, saldoDeReserva, siguienteNumero } from '@/lib/facturacion/recibos';
 import { conPrecioDeNota } from '@/lib/facturacion/precio-nota';
-import { ejecutarSync, leerReservas } from '@/lib/facturacion/sync';
+import { ejecutarSync, guardarTarifas, leerReservas } from '@/lib/facturacion/sync';
+import { tarifasDelFormulario } from '@/lib/facturacion/tarifas';
 import { CATEGORIAS_GASTO } from '@/lib/facturacion/analisis';
 import { borrarGasto, editarGasto, guardarGasto } from '@/lib/facturacion/datos-analisis';
 import type { FilaGasto } from '@/lib/facturacion/analisis';
@@ -202,6 +203,15 @@ export async function sincronizarAhora(form: FormData) {
     resultado = 'error';
   }
   redirect(`${base}&sync=${resultado}`);
+}
+
+// Precio por noche de cada temporada y a qué temporada pertenece cada mes.
+export async function guardarPrecios(form: FormData) {
+  await exigirSesion();
+  const tarifas = tarifasDelFormulario(form);
+  if (!tarifas) redirect('/admin?tab=precios&error=precios');
+  await guardarTarifas(tarifas);
+  redirect('/admin?tab=precios&ok=1');
 }
 
 export async function salir() {
