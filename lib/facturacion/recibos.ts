@@ -114,6 +114,31 @@ export function saldoDeReserva(reserva: { uid: string; precio: number }, recibos
 
 // Cambiar la seña de una reserva desde /admin: corrige el primer recibo (la
 // seña) o, si no hay ninguno, crea uno.
+// "Recibido" del botón Modificar: lleva la suma de los recibos al monto pedido.
+// Si sube, un recibo nuevo por la diferencia; si baja, achica (o borra) desde
+// el último recibo hacia atrás.
+export function planRecibido(
+  monto: number,
+  recibosDeLaReserva: FilaRecibo[],
+): { crear?: number; actualizar: Array<{ id: string; monto: number }>; borrar: string[] } {
+  const plan = { actualizar: [] as Array<{ id: string; monto: number }>, borrar: [] as string[] };
+  const actual = recibosDeLaReserva.reduce((s, r) => s + r.recibido, 0);
+  if (monto > actual) return { crear: monto - actual, ...plan };
+  let sobra = actual - monto;
+  const delUltimo = [...recibosDeLaReserva].sort((a, b) => b.numero.localeCompare(a.numero));
+  for (const r of delUltimo) {
+    if (sobra <= 0 || !r.id) continue;
+    if (r.recibido <= sobra) {
+      plan.borrar.push(r.id);
+      sobra -= r.recibido;
+    } else {
+      plan.actualizar.push({ id: r.id, monto: r.recibido - sobra });
+      sobra = 0;
+    }
+  }
+  return plan;
+}
+
 export function planSena(
   _uid: string,
   monto: number,

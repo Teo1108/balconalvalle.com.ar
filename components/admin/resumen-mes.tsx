@@ -152,7 +152,7 @@ function PorCobrar({ s, tab, marcarPagada, modificar }: { s: ResumenMes; tab: st
                 <td className="pr-3">{r.estado}</td>
                 <td className="max-w-xs whitespace-pre-line pr-3 text-xs text-valle-dark/80">{r.descripcion || '—'}</td>
                 <td className="flex gap-2 py-1">
-                  <EditarReserva r={r} sena={r.recibido} volver={`/admin?tab=${tab}&mes=${s.mes}`} accion={modificar} />
+                  <EditarReserva r={r} sena={r.sena} recibido={r.recibido} volver={`/admin?tab=${tab}&mes=${s.mes}`} accion={modificar} />
                   {r.id && (
                     <form action={marcarPagada}>
                       <input type="hidden" name="id" value={r.id} />

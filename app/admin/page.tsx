@@ -278,7 +278,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                   <td className="pr-3">{r.estado}</td>
                   <td className="max-w-xs whitespace-pre-line pr-3 text-xs text-valle-dark/80">{r.descripcion || '—'}</td>
                   <td className="py-1">
-                    <EditarReserva r={r} sena={senaDe(r.uid)} volver={urlTab('facturacion')} accion={modificarReserva} />
+                    <EditarReserva r={r} sena={senaDe(r.uid)} recibido={recibidoPorReserva(r.uid)} volver={urlTab('facturacion')} accion={modificarReserva} />
                   </td>
                 </tr>
               ))}

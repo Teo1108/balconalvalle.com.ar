@@ -3,15 +3,16 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { COOKIE_SESION, sesionValida } from '@/lib/admin-auth';
-import { actualizar, crear, TABLAS } from '@/lib/facturacion/airtable';
+import { actualizar, borrar, crear, TABLAS } from '@/lib/facturacion/airtable';
 import { CABIN_IDS, CABINS, todayAR } from '@/lib/disponibilidad';
-import { leerRecibos, planSena, saldoDeReserva, siguienteNumero } from '@/lib/facturacion/recibos';
+import { leerRecibos, planRecibido, planSena, saldoDeReserva, siguienteNumero } from '@/lib/facturacion/recibos';
 import { conPrecioDeNota } from '@/lib/facturacion/precio-nota';
 import { ejecutarSync, guardarTarifas, leerReservas } from '@/lib/facturacion/sync';
 import { tarifasDelFormulario } from '@/lib/facturacion/tarifas';
 import { CATEGORIAS_GASTO } from '@/lib/facturacion/analisis';
 import { borrarGasto, editarGasto, guardarGasto } from '@/lib/facturacion/datos-analisis';
 import type { FilaGasto } from '@/lib/facturacion/analisis';
+import type { FilaReserva } from '@/lib/facturacion/sync';
 
 async function exigirSesion() {
   if (!(await sesionValida(cookies().get(COOKIE_SESION)?.value))) redirect('/admin/login');
@@ -135,7 +136,7 @@ export async function marcarPagada(form: FormData) {
 }
 
 // Modificar una reserva desde /admin: personas, total (Monto ARS / USD) y seña.
-// Campo vacío: personas y montos se borran (vuelve a nota/tarifa); la seña no se toca.
+// Campo vacío: personas y montos se borran (vuelve a nota/tarifa); seña y recibido no se tocan.
 export async function modificarReserva(form: FormData) {
   await exigirSesion();
   const id = String(form.get('id') ?? '');
@@ -151,34 +152,46 @@ export async function modificarReserva(form: FormData) {
   const totalArs = numero('totalArs');
   const totalUsd = numero('totalUsd', 2);
   const sena = numero('sena');
-  if (!/^rec[A-Za-z0-9]{14}$/.test(id) || [personas, totalArs, totalUsd, sena].some((n) => Number.isNaN(n))) {
+  const recibido = numero('recibido');
+  if (!/^rec[A-Za-z0-9]{14}$/.test(id) || [personas, totalArs, totalUsd, sena, recibido].some((n) => Number.isNaN(n))) {
     redirect(`${volver}&error=modificar`);
   }
 
   await actualizar(TABLAS.reservas, [{ id, fields: { Personas: personas, 'Monto (ARS)': totalArs, 'Monto (USD)': totalUsd } }]);
 
-  if (sena !== null) {
-    const [reservas, recibos] = await Promise.all([leerReservas().then(conPrecioDeNota), leerRecibos()]);
-    const reserva = reservas.find((r) => r.id === id);
-    if (!reserva) redirect(`${volver}&error=modificar`);
+  const reciboNuevo = (reserva: FilaReserva, monto: number, numero: string) => ({
+    'Número': numero,
+    Fecha: todayAR(),
+    'Huésped': reserva.huesped || `Huésped de ${reserva.origen}`,
+    'Cabaña': reserva.cabana,
+    'Check-in': reserva.checkIn,
+    'Check-out': reserva.checkOut,
+    'Total (ARS)': reserva.precio,
+    'Monto recibido (ARS)': monto,
+    'Reserva UID': reserva.uid,
+  });
+  const reserva = sena !== null || recibido !== null ? (await leerReservas().then(conPrecioDeNota)).find((r) => r.id === id) : undefined;
+  if ((sena !== null || recibido !== null) && !reserva) redirect(`${volver}&error=modificar`);
+
+  if (sena !== null && reserva) {
+    const recibos = await leerRecibos();
     const plan = planSena(reserva.uid, sena, recibos.filter((r) => r.reservaUid === reserva.uid));
     if (plan.crear) {
-      await crear(TABLAS.recibos, [
-        {
-          'Número': siguienteNumero(recibos.map((r) => r.numero)),
-          Fecha: todayAR(),
-          'Huésped': reserva.huesped || `Huésped de ${reserva.origen}`,
-          'Cabaña': reserva.cabana,
-          'Check-in': reserva.checkIn,
-          'Check-out': reserva.checkOut,
-          'Total (ARS)': reserva.precio,
-          'Monto recibido (ARS)': sena,
-          'Reserva UID': reserva.uid,
-        },
-      ]);
+      await crear(TABLAS.recibos, [reciboNuevo(reserva, sena, siguienteNumero(recibos.map((r) => r.numero)))]);
     } else if (plan.actualizarId) {
       await actualizar(TABLAS.recibos, [{ id: plan.actualizarId, fields: { 'Monto recibido (ARS)': plan.monto } }]);
     }
+  }
+
+  // Recibido total: se aplica después de la seña, sobre los recibos ya corregidos.
+  if (recibido !== null && reserva) {
+    const recibos = await leerRecibos();
+    const plan = planRecibido(recibido, recibos.filter((r) => r.reservaUid === reserva.uid));
+    if (plan.crear) await crear(TABLAS.recibos, [reciboNuevo(reserva, plan.crear, siguienteNumero(recibos.map((r) => r.numero)))]);
+    if (plan.actualizar.length) {
+      await actualizar(TABLAS.recibos, plan.actualizar.map((a) => ({ id: a.id, fields: { 'Monto recibido (ARS)': a.monto } })));
+    }
+    if (plan.borrar.length) await borrar(TABLAS.recibos, plan.borrar);
   }
   redirect(volver);
 }

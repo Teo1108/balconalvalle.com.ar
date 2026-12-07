@@ -1,4 +1,4 @@
-// Botón "Modificar" de una reserva: personas, total (Monto ARS / USD) y seña.
+// Botón "Modificar" de una reserva: personas, total (Monto ARS / USD), seña y recibido.
 import type { FilaReserva } from '@/lib/facturacion/sync';
 
 const campo = 'mt-0.5 block w-full rounded-lg border border-valle-sand/60 bg-white px-2 py-1 text-sm';
@@ -6,11 +6,13 @@ const campo = 'mt-0.5 block w-full rounded-lg border border-valle-sand/60 bg-whi
 export default function EditarReserva({
   r,
   sena,
+  recibido,
   volver,
   accion,
 }: {
   r: FilaReserva;
   sena: number;
+  recibido: number;
   volver: string;
   accion: (form: FormData) => Promise<void>;
 }) {
@@ -39,6 +41,11 @@ export default function EditarReserva({
         <label className="block">
           Seña (ARS)
           <input name="sena" type="number" min="0" defaultValue={sena || ''} className={campo} />
+        </label>
+        <label className="block">
+          Recibido total (ARS)
+          <input name="recibido" type="number" min="0" defaultValue={recibido || ''} className={campo} />
+          <span className="text-[11px] text-valle-dark/60">Todo lo cobrado, seña incluida. Si sube, se crea un recibo por la diferencia.</span>
         </label>
         <button className="w-full rounded-full bg-valle-brown py-1.5 font-semibold text-valle-cream">Guardar</button>
       </form>

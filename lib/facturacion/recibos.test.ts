@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { planSena, reciboDesdeAirtable, saldoDeReserva, siguienteNumero } from './recibos';
+import { planRecibido, planSena, reciboDesdeAirtable, saldoDeReserva, siguienteNumero } from './recibos';
 
 describe('recibos', () => {
   it('el primer recibo es REC-0001', () => {
@@ -98,5 +98,32 @@ describe('planSena', () => {
   });
   it('seña 0 sin recibos no crea nada', () => {
     expect(planSena('a', 0, [])).toEqual({});
+  });
+});
+
+describe('planRecibido', () => {
+  const rec = (numero: string, recibido: number, id = numero) => ({
+    id, numero, fecha: '2027-03-01', huesped: '', cabana: 'cabana1' as const, checkIn: '', checkOut: '', total: 0, recibido, reservaUid: 'a',
+  });
+  it('si sube, crea un recibo por la diferencia', () => {
+    expect(planRecibido(100000, [rec('REC-0003', 30000)])).toEqual({ crear: 70000, actualizar: [], borrar: [] });
+  });
+  it('sin recibos crea uno por el total', () => {
+    expect(planRecibido(50000, [])).toEqual({ crear: 50000, actualizar: [], borrar: [] });
+  });
+  it('si baja, achica desde el último recibo', () => {
+    expect(planRecibido(40000, [rec('REC-0003', 30000), rec('REC-0009', 50000)])).toEqual({
+      actualizar: [{ id: 'REC-0009', monto: 10000 }],
+      borrar: [],
+    });
+  });
+  it('si baja más que el último, lo borra y sigue con el anterior', () => {
+    expect(planRecibido(20000, [rec('REC-0009', 50000), rec('REC-0003', 30000)])).toEqual({
+      actualizar: [{ id: 'REC-0003', monto: 20000 }],
+      borrar: ['REC-0009'],
+    });
+  });
+  it('si no cambia no hace nada', () => {
+    expect(planRecibido(80000, [rec('REC-0003', 30000), rec('REC-0009', 50000)])).toEqual({ actualizar: [], borrar: [] });
   });
 });

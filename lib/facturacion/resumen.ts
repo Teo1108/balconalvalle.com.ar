@@ -33,7 +33,7 @@ export type ResumenMes = {
   libresRestantes: Record<CabinId, number>; // noches libres desde hoy hasta fin de mes
   noches: Record<CabinId, Record<string, string>>; // noche ocupada → huésped
   nochesPagadas: Record<CabinId, string[]>; // noches del mes de reservas marcadas como pagadas
-  porCobrar: Array<FilaReserva & { recibido: number }>; // ingreso en los últimos 3 días, sin pagar
+  porCobrar: Array<FilaReserva & { recibido: number; sena: number }>; // ingreso en los últimos 3 días, sin pagar
   proximos: Array<{ cabana: CabinId; huesped: string; checkIn: string; checkOut: string; noches: number }>;
   gastos: number;
   ganancia: number; // realizado − gastos
@@ -94,7 +94,10 @@ export function resumenDelMes(d: DatosResumen, mesElegido?: string): ResumenMes 
   const porCobrar = vigentes
     .filter((r) => !r.pagada && r.checkIn >= hace3 && r.checkIn <= d.hoy)
     .sort((a, b) => a.checkIn.localeCompare(b.checkIn))
-    .map((r) => ({ ...r, recibido: d.recibos.filter((x) => x.reservaUid === r.uid).reduce((s, x) => s + x.recibido, 0) }));
+    .map((r) => {
+      const suyos = d.recibos.filter((x) => x.reservaUid === r.uid).sort((a, b) => a.numero.localeCompare(b.numero));
+      return { ...r, recibido: suyos.reduce((s, x) => s + x.recibido, 0), sena: suyos[0]?.recibido ?? 0 };
+    });
   // Mes en curso: los próximos 5 ingresos desde hoy. Otro mes: los ingresos de ese mes.
   const ingresos = esMesActual
     ? vigentes.filter((r) => r.checkIn >= d.hoy)
