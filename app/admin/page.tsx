@@ -47,10 +47,11 @@ export const dynamic = 'force-dynamic';
 const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
+// Por defecto: todos los días del mes en curso.
 function rangoPorDefecto(hoy: string): { desde: string; hasta: string } {
   const [y, m] = hoy.split('-').map(Number);
-  const desde = new Date(Date.UTC(y, m - 4, 1)).toISOString().slice(0, 10);
-  const hasta = new Date(Date.UTC(y, m + 3, 0)).toISOString().slice(0, 10);
+  const desde = new Date(Date.UTC(y, m - 1, 1)).toISOString().slice(0, 10);
+  const hasta = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
   return { desde, hasta };
 }
 
@@ -81,7 +82,7 @@ function AvisoSync({ codigo }: { codigo: string }) {
 export default async function AdminPage({ searchParams }: { searchParams: Params }) {
   const hoy = todayAR();
   const def = rangoPorDefecto(hoy);
-  const agrupacion: Agrupacion = (['dia', 'semana', 'mes'] as const).find((a) => a === searchParams.agrupacion) ?? 'mes';
+  const agrupacion: Agrupacion = (['dia', 'semana', 'mes'] as const).find((a) => a === searchParams.agrupacion) ?? 'dia';
   const desde = FECHA.test(searchParams.desde ?? '') ? searchParams.desde! : def.desde;
   const hasta = FECHA.test(searchParams.hasta ?? '') ? searchParams.hasta! : def.hasta;
   const cabana = CABIN_IDS.find((c) => c === searchParams.cabana);
@@ -192,7 +193,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         />
       )}
 
-      {tab !== 'calendario' && !resumen && (
+      {tab !== 'calendario' && tab !== 'precios' && !resumen && (
       <form className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 shadow">
         <input type="hidden" name="tab" value={tab} />
         <label className="text-sm">
