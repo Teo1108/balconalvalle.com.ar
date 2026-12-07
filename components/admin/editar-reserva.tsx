@@ -1,4 +1,5 @@
 // Botón "Modificar" de una reserva: personas, total (Monto ARS / USD), seña y recibido.
+import { Pencil } from 'lucide-react';
 import type { FilaReserva } from '@/lib/facturacion/sync';
 
 const campo = 'mt-0.5 block w-full rounded-lg border border-valle-sand/60 bg-white px-2 py-1 text-sm';
@@ -19,8 +20,12 @@ export default function EditarReserva({
   if (!r.id) return null;
   return (
     <details className="relative">
-      <summary className="cursor-pointer list-none rounded-full bg-valle-sand/60 px-3 py-1.5 text-center text-xs font-semibold text-valle-dark hover:bg-valle-sand">
-        Modificar
+      <summary
+        className="inline-flex h-8 w-8 cursor-pointer list-none items-center justify-center rounded-full text-valle-dark/70 hover:bg-valle-sand/40 hover:text-valle-dark"
+        title="Modificar reserva"
+        aria-label="Modificar reserva"
+      >
+        <Pencil size={16} />
       </summary>
       <form action={accion} className="absolute right-0 z-10 mt-2 w-60 space-y-2 rounded-xl bg-valle-cream p-3 text-xs text-valle-dark shadow-lg ring-1 ring-valle-sand/60">
         <input type="hidden" name="id" value={r.id} />
