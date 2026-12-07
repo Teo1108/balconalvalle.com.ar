@@ -26,7 +26,8 @@ import { leerGastos, leerRegistroPreReservas } from '@/lib/facturacion/datos-ana
 import EditarReserva from '@/components/admin/editar-reserva';
 import AccionesGasto from '@/components/admin/acciones-gasto';
 import PreciosForm from '@/components/admin/precios-form';
-import { agregarGasto, eliminarGasto, emitirRecibo, guardarPrecios, modificarGasto, marcarPagada, modificarReserva, salir, sincronizarAhora } from './acciones';
+import ImportarBooking from '@/components/admin/importar-booking';
+import { importarCsvBooking, agregarGasto, eliminarGasto, emitirRecibo, guardarPrecios, modificarGasto, marcarPagada, modificarReserva, salir, sincronizarAhora } from './acciones';
 
 const PESTANAS = [
   ['resumen', 'Resumen'],
@@ -39,6 +40,7 @@ const PESTANAS = [
   ['gastos', 'Gastos'],
   ['recibos', 'Recibos'],
   ['precios', 'Precios'],
+  ['booking', 'Importar Booking'],
 ] as const;
 type Pestana = (typeof PESTANAS)[number][0];
 
@@ -195,7 +197,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         />
       )}
 
-      {tab !== 'calendario' && tab !== 'precios' && !resumen && (
+      {tab !== 'calendario' && tab !== 'precios' && tab !== 'booking' && !resumen && (
       <form key={`${tab}-${agrupacion}-${desde}-${hasta}-${cabana ?? ''}`} className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 shadow">
         <input type="hidden" name="tab" value={tab} />
         <label className="text-sm">
@@ -504,6 +506,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         </div>
       </section>
       )}
+
+      {tab === 'booking' && <ImportarBooking importar={importarCsvBooking} />}
 
       {tab === 'precios' && <PreciosForm tarifas={tarifas} guardar={guardarPrecios} ok={searchParams.ok === '1'} />}
 

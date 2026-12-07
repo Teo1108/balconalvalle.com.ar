@@ -3,11 +3,12 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { COOKIE_SESION, sesionValida } from '@/lib/admin-auth';
-import { actualizar, borrar, crear, TABLAS } from '@/lib/facturacion/airtable';
+import { actualizar, borrar, crear, listar, TABLAS } from '@/lib/facturacion/airtable';
+import { parsearCsvBooking, planificarImportBooking, type ReservaConNumero } from '@/lib/facturacion/booking-csv';
 import { CABIN_IDS, CABINS, todayAR } from '@/lib/disponibilidad';
 import { leerRecibos, planRecibido, planSena, saldoDeReserva, siguienteNumero } from '@/lib/facturacion/recibos';
 import { conPrecioDeNota } from '@/lib/facturacion/precio-nota';
-import { ejecutarSync, guardarTarifas, leerReservas } from '@/lib/facturacion/sync';
+import { ejecutarSync, filaDesdeAirtable, guardarTarifas, leerReservas } from '@/lib/facturacion/sync';
 import { tarifasDelFormulario } from '@/lib/facturacion/tarifas';
 import { CATEGORIAS_GASTO } from '@/lib/facturacion/analisis';
 import { borrarGasto, editarGasto, guardarGasto } from '@/lib/facturacion/datos-analisis';
@@ -157,7 +158,16 @@ export async function modificarReserva(form: FormData) {
     redirect(`${volver}&error=modificar`);
   }
 
-  await actualizar(TABLAS.reservas, [{ id, fields: { Personas: personas, 'Monto (ARS)': totalArs, 'Monto (USD)': totalUsd } }]);
+  const notas = form.get('notas');
+  await actualizar(TABLAS.reservas, [{
+    id,
+    fields: {
+      Personas: personas,
+      'Monto (ARS)': totalArs,
+      'Monto (USD)': totalUsd,
+      ...(notas !== null ? { 'Descripción': String(notas).trim() } : {}),
+    },
+  }]);
 
   const reciboNuevo = (reserva: FilaReserva, monto: number, numero: string) => ({
     'Número': numero,
@@ -230,4 +240,76 @@ export async function guardarPrecios(form: FormData) {
 export async function salir() {
   cookies().delete({ name: COOKIE_SESION, path: '/admin' });
   redirect('/admin/login');
+}
+
+// --- Importar CSV de Booking ---
+
+export type TipoFilaBooking = 'Actualizar' | 'Crear' | 'Revisar' | 'Sin cambios';
+export type FilaSimBooking = {
+  tipo: TipoFilaBooking;
+  numero: string;
+  cabana: string;
+  huesped: string;
+  checkIn: string;
+  checkOut: string;
+  personas: number;
+  montoUsd: number;
+  comisionUsd: number;
+  estado: string; // OK / Cancelada según el CSV
+  cambios: string[]; // campos de Airtable que se escriben
+  motivo?: string; // solo en Revisar
+};
+
+export type ResultadoImportBooking =
+  | { error: string }
+  | { filas: FilaSimBooking[]; aplicado: boolean };
+
+async function planDeCsvBooking(textos: string[]) {
+  const csv = textos.flatMap((t) => parsearCsvBooking(t));
+  const registros = await listar<Record<string, unknown>>(TABLAS.reservas);
+  const existentes: ReservaConNumero[] = registros.map((r) => {
+    const f = r.fields;
+    return {
+      ...filaDesdeAirtable(r),
+      ...(f['Nro Booking'] ? { nroBooking: String(f['Nro Booking']) } : {}),
+      ...(typeof f['Comisión (USD)'] === 'number' ? { comisionUsd: f['Comisión (USD)'] } : {}),
+    };
+  });
+  return { csv, plan: planificarImportBooking(existentes, csv, todayAR()) };
+}
+
+// Simula (aplicar=false) o guarda en Reservas calendario. Al aplicar recalcula
+// el plan en el servidor con los datos de ese momento.
+export async function importarCsvBooking(textos: string[], aplicar: boolean): Promise<ResultadoImportBooking> {
+  await exigirSesion();
+  if (!Array.isArray(textos) || !textos.length || textos.some((t) => typeof t !== 'string' || t.length > 2_000_000)) {
+    return { error: 'Elegí uno o más CSV de Booking.' };
+  }
+  try {
+    const { csv, plan } = await planDeCsvBooking(textos);
+    if (aplicar) {
+      if (plan.actualizar.length) await actualizar(TABLAS.reservas, plan.actualizar.map((a) => ({ id: a.id, fields: a.fields })));
+      if (plan.crear.length) await crear(TABLAS.reservas, plan.crear.map((c) => c.fields));
+    }
+    const tipoDe = new Map<string, { tipo: TipoFilaBooking; cambios: string[]; motivo?: string }>();
+    for (const a of plan.actualizar) tipoDe.set(a.numero, { tipo: 'Actualizar', cambios: Object.keys(a.fields) });
+    for (const c of plan.crear) tipoDe.set(c.numero, { tipo: 'Crear', cambios: Object.keys(c.fields) });
+    for (const q of plan.consultar) tipoDe.set(q.numero, { tipo: 'Revisar', cambios: [], motivo: q.motivo });
+    const unicas = Array.from(new Map(csv.map((f) => [f.numero, f])).values());
+    const filas: FilaSimBooking[] = unicas.map((f) => ({
+      ...(tipoDe.get(f.numero) ?? { tipo: 'Sin cambios' as const, cambios: [] }),
+      numero: f.numero,
+      cabana: f.cabana,
+      huesped: f.huesped,
+      checkIn: f.checkIn,
+      checkOut: f.checkOut,
+      personas: f.personas,
+      montoUsd: f.montoUsd,
+      comisionUsd: f.comisionUsd,
+      estado: f.cancelada ? 'Cancelada' : 'OK',
+    }));
+    return { filas, aplicado: aplicar };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
 }

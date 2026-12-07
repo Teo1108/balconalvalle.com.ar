@@ -1,4 +1,4 @@
-// Botón "Modificar" de una reserva: personas, total (Monto ARS / USD), seña y recibido.
+// Botón "Modificar" de una reserva: personas, total (Monto ARS / USD), seña, recibido y notas.
 import { Pencil } from 'lucide-react';
 import type { FilaReserva } from '@/lib/facturacion/sync';
 
@@ -51,6 +51,10 @@ export default function EditarReserva({
           Recibido total (ARS)
           <input name="recibido" type="number" min="0" defaultValue={recibido || ''} className={campo} />
           <span className="text-[11px] text-valle-dark/60">Todo lo cobrado, seña incluida. Si sube, se crea un recibo por la diferencia.</span>
+        </label>
+        <label className="block">
+          Notas del calendario
+          <textarea name="notas" rows={3} defaultValue={r.descripcion ?? ''} className={campo} />
         </label>
         <button className="w-full rounded-full bg-valle-brown py-1.5 font-semibold text-valle-cream">Guardar</button>
       </form>
