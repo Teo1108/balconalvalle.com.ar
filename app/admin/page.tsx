@@ -147,7 +147,9 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
   const vivo = resumen ? await getMonthAvailability(+resumen.mes.slice(0, 4), +resumen.mes.slice(5), { admin: true }) : [];
 
   const urlTab = (t: Pestana) => {
-    const q = new URLSearchParams({ tab: t, agrupacion, desde, hasta, ...(cabana ? { cabana } : {}) });
+    // Solo lo que el usuario eligió con "Ver": si no, cada pestaña arranca en el mes en curso.
+    const elegido = (['agrupacion', 'desde', 'hasta', 'cabana'] as const).flatMap((k) => (searchParams[k] ? [[k, searchParams[k]!]] : []));
+    const q = new URLSearchParams([['tab', t], ...elegido]);
     return `/admin?${q.toString()}`;
   };
 
@@ -194,7 +196,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
       )}
 
       {tab !== 'calendario' && tab !== 'precios' && !resumen && (
-      <form className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 shadow">
+      <form key={`${tab}-${agrupacion}-${desde}-${hasta}-${cabana ?? ''}`} className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 shadow">
         <input type="hidden" name="tab" value={tab} />
         <label className="text-sm">
           Ver por
