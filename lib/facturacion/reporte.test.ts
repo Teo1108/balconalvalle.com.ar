@@ -25,6 +25,19 @@ describe('armarReporte', () => {
     expect(r.totales).toMatchObject({ realizado: 0, aprox: 0, cobrado: 0, realizadoUsd: 100, aproxUsd: 200 });
   });
 
+  it('dólares: pagada o Booking realizada es cobrado (al check-in); el resto queda como saldo', () => {
+    const r = armarReporte({
+      ...base,
+      reservas: [
+        reserva({ uid: 'a', montoUsd: 300, pagada: true }),
+        reserva({ uid: 'b', montoUsd: 120, origen: 'Booking', estado: 'Realizada', checkIn: '2027-03-01', checkOut: '2027-03-02', noches: 1 }),
+        reserva({ uid: 'c', montoUsd: 90, checkIn: '2027-03-20', checkOut: '2027-03-21', noches: 1 }),
+      ],
+      hoy: '2027-03-11',
+    });
+    expect(r.totales).toMatchObject({ cobradoUsd: 420, saldoPendienteUsd: 90, cobrado: 0 });
+  });
+
   it('Monto (ARS) en 0 no cuenta como cargado: manda el USD', () => {
     const r = armarReporte({ ...base, reservas: [reserva({ montoUsd: 300, montoArs: 0, precio: 0 })], hoy: '2027-03-11' });
     expect(r.totales).toMatchObject({ realizado: 0, realizadoUsd: 100, aproxUsd: 200 });
@@ -38,7 +51,7 @@ describe('armarReporte', () => {
   it('reparte las noches entre realizado y aprox. según hoy', () => {
     const r = armarReporte({ ...base, reservas: [reserva()], hoy: '2027-03-11' });
     expect(r.totales).toMatchObject({ realizado: 79900, aprox: 159800 });
-    expect(r.barras).toEqual([{ clave: '2027-03', realizado: 79900, aprox: 159800, cobrado: 0, realizadoUsd: 0, aproxUsd: 0 }]);
+    expect(r.barras).toEqual([{ clave: '2027-03', realizado: 79900, aprox: 159800, cobrado: 0, realizadoUsd: 0, aproxUsd: 0, cobradoUsd: 0 }]);
   });
 
   it('la agrupación semanal empieza el lunes', () => {
@@ -96,7 +109,7 @@ describe('armarReporte', () => {
       recibos: [recibo()],
       hoy: '2027-03-01',
     });
-    expect(r.totales).toEqual({ realizado: 0, aprox: 79900, cobrado: 0, saldoPendiente: 0, realizadoUsd: 0, aproxUsd: 0 });
+    expect(r.totales).toEqual({ realizado: 0, aprox: 79900, cobrado: 0, saldoPendiente: 0, realizadoUsd: 0, aproxUsd: 0, cobradoUsd: 0, saldoPendienteUsd: 0 });
   });
 
   it('solo cuenta noches dentro del rango', () => {

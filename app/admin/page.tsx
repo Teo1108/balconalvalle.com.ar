@@ -242,15 +242,29 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
       <>
       <section className="grid grid-cols-2 gap-4 md:grid-cols-4">
         {([
-          ['Realizado', totales.realizado, totales.realizadoUsd],
-          ['Pre-reservas y futuras (aprox.)', totales.aprox, totales.aproxUsd],
-          ['Cobrado', totales.cobrado, 0],
-          ['Saldo pendiente (todas las fechas)', totales.saldoPendiente, 0],
-        ] as const).map(([titulo, valor, usd]) => (
+          ['Realizado', totales.realizado],
+          ['Pre-reservas y futuras (aprox.)', totales.aprox],
+          ['Cobrado', totales.cobrado],
+          ['Saldo pendiente (todas las fechas)', totales.saldoPendiente],
+        ] as const).map(([titulo, valor]) => (
           <div key={titulo} className="rounded-2xl bg-white p-4 shadow">
             <p className="text-sm text-valle-dark/70">{titulo}</p>
             <p className="text-2xl font-bold">{pesos(valor)}</p>
-            {usd > 0 && <p className="text-lg font-bold text-sky-800">+ {dolares(usd)}</p>}
+          </div>
+        ))}
+      </section>
+
+      {/* Lo mismo en dólares: reservas con monto real en USD y sin pesos (sin convertir). */}
+      <section className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        {([
+          ['Realizado (US$)', totales.realizadoUsd],
+          ['Futuras (US$)', totales.aproxUsd],
+          ['Cobrado (US$)', totales.cobradoUsd],
+          ['Saldo pendiente US$ (todas las fechas)', totales.saldoPendienteUsd],
+        ] as const).map(([titulo, valor]) => (
+          <div key={titulo} className="rounded-2xl bg-sky-50 p-4 shadow">
+            <p className="text-sm text-sky-900/70">{titulo}</p>
+            <p className="text-2xl font-bold text-sky-900">{dolares(valor)}</p>
           </div>
         ))}
       </section>

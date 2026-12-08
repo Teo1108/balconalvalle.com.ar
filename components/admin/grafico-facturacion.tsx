@@ -9,7 +9,7 @@ const dolares = (n: number) => `US$ ${Math.round(n).toLocaleString('es-AR')}`;
 const pesosCorto = (n: number) => (n >= 1_000_000 ? `$${(n / 1_000_000).toFixed(1)}M` : `$${Math.round(n / 1000)}k`);
 
 export default function GraficoFacturacion({ barras }: { barras: Barra[] }) {
-  const hayUsd = barras.some((b) => b.realizadoUsd > 0 || b.aproxUsd > 0);
+  const hayUsd = barras.some((b) => b.realizadoUsd > 0 || b.aproxUsd > 0 || b.cobradoUsd > 0);
   if (barras.length === 0) {
     return <p className="py-16 text-center text-valle-dark/60">No hay datos en este período.</p>;
   }
@@ -28,6 +28,7 @@ export default function GraficoFacturacion({ barras }: { barras: Barra[] }) {
           <Bar yAxisId="ars" dataKey="cobrado" name="Cobrado" fill="#3f7d58" radius={[4, 4, 0, 0]} />
           {hayUsd && <Bar yAxisId="usd" dataKey="realizadoUsd" name="Realizado US$" fill="#1f5f8b" radius={[4, 4, 0, 0]} />}
           {hayUsd && <Bar yAxisId="usd" dataKey="aproxUsd" name="Futuras US$" fill="#8fbcdb" radius={[4, 4, 0, 0]} />}
+          {hayUsd && <Bar yAxisId="usd" dataKey="cobradoUsd" name="Cobrado US$" fill="#2f8f83" radius={[4, 4, 0, 0]} />}
         </BarChart>
       </ResponsiveContainer>
     </div>

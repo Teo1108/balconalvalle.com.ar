@@ -24,14 +24,27 @@ export type FilaRecibo = {
 export type PreReserva = { eventId: string; cabana: CabinId; checkIn: string; checkOut: string };
 
 // Los montos en USD van aparte (sin convertir): reservas con Monto (USD) real y sin Monto (ARS).
-export type Barra = { clave: string; realizado: number; aprox: number; cobrado: number; realizadoUsd: number; aproxUsd: number };
-export type Totales = { realizado: number; aprox: number; cobrado: number; saldoPendiente: number; realizadoUsd: number; aproxUsd: number };
+export type Barra = { clave: string; realizado: number; aprox: number; cobrado: number; realizadoUsd: number; aproxUsd: number; cobradoUsd: number };
+export type Totales = {
+  realizado: number;
+  aprox: number;
+  cobrado: number;
+  saldoPendiente: number;
+  realizadoUsd: number;
+  aproxUsd: number;
+  cobradoUsd: number;
+  saldoPendienteUsd: number;
+};
+
+// Reserva en dólares ya cobrada: marcada como pagada, o de Booking ya realizada (Booking cobra al huésped).
+export const usdCobrado = (r: FilaReserva) => r.pagada === true || (r.origen === 'Booking' && r.estado === 'Realizada');
 
 // Reserva que se factura en dólares: tiene el monto real en USD y no tiene pesos cargados a mano
 // (un Monto (ARS) en 0 cuenta como no cargado).
 export const enDolares = (r: FilaReserva) => (r.montoUsd ?? 0) > 0 && !((r.montoArs ?? 0) > 0);
 
 const DIA_MS = 24 * 60 * 60 * 1000;
+const centavos = (n: number) => Math.round(n * 100) / 100;
 
 function sumarDias(fecha: string, dias: number): string {
   return new Date(Date.parse(`${fecha}T00:00:00Z`) + dias * DIA_MS).toISOString().slice(0, 10);
@@ -75,7 +88,7 @@ export function armarReporte(p: {
   const baldes = new Map<string, Barra>();
   const balde = (fecha: string) => {
     const clave = claveDe(fecha, p.agrupacion);
-    if (!baldes.has(clave)) baldes.set(clave, { clave, realizado: 0, aprox: 0, cobrado: 0, realizadoUsd: 0, aproxUsd: 0 });
+    if (!baldes.has(clave)) baldes.set(clave, { clave, realizado: 0, aprox: 0, cobrado: 0, realizadoUsd: 0, aproxUsd: 0, cobradoUsd: 0 });
     return baldes.get(clave)!;
   };
 
@@ -89,8 +102,8 @@ export function armarReporte(p: {
     for (const noche of nochesDe(r.checkIn, r.checkOut)) {
       if (!enRango(noche)) continue;
       const b = balde(noche);
-      if (noche < p.hoy) usd ? (b.realizadoUsd += precio) : (b.realizado += precio);
-      else usd ? (b.aproxUsd += precio) : (b.aprox += precio);
+      const k = noche < p.hoy ? (usd ? 'realizadoUsd' : 'realizado') : usd ? 'aproxUsd' : 'aprox';
+      b[k] += precio;
     }
   }
 
@@ -123,8 +136,24 @@ export function armarReporte(p: {
     if (resto > 0 && enRango(r.checkIn)) balde(r.checkIn).cobrado += resto;
   }
 
-  const barras = Array.from(baldes.values()).sort((a, b) => a.clave.localeCompare(b.clave));
-  const sumar = (k: 'realizado' | 'aprox' | 'cobrado' | 'realizadoUsd' | 'aproxUsd') => barras.reduce((s, b) => s + b[k], 0);
+  // Dólares cobrados: el total de la reserva, el día del check-in. El resto queda como saldo (todas las fechas).
+  let saldoPendienteUsd = 0;
+  for (const r of reservas.filter(enDolares)) {
+    if (!usdCobrado(r)) saldoPendienteUsd += r.montoUsd!;
+    else if (enRango(r.checkIn)) balde(r.checkIn).cobradoUsd += r.montoUsd!;
+  }
+
+  const redondear = (b: Barra): Barra => ({
+    ...b,
+    realizado: Math.round(b.realizado),
+    aprox: Math.round(b.aprox),
+    cobrado: Math.round(b.cobrado),
+    realizadoUsd: centavos(b.realizadoUsd),
+    aproxUsd: centavos(b.aproxUsd),
+    cobradoUsd: centavos(b.cobradoUsd),
+  });
+  const barras = Array.from(baldes.values()).map(redondear).sort((a, b) => a.clave.localeCompare(b.clave));
+  const sumar = (k: Exclude<keyof Barra, 'clave'>) => centavos(barras.reduce((s, b) => s + b[k], 0));
 
   return {
     barras,
@@ -134,6 +163,8 @@ export function armarReporte(p: {
       cobrado: sumar('cobrado'),
       realizadoUsd: sumar('realizadoUsd'),
       aproxUsd: sumar('aproxUsd'),
+      cobradoUsd: sumar('cobradoUsd'),
+      saldoPendienteUsd: centavos(saldoPendienteUsd),
       saldoPendiente: saldoPendiente(recibos.filter((r) => !canceladas.has(r.reservaUid) && !pagadas.has(r.reservaUid))),
     },
   };
