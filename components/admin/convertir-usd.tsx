@@ -4,9 +4,11 @@ import { useMemo, useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { fechaAR } from '@/lib/fecha';
 import { cotizacionValida, pesosDeUsd } from '@/lib/facturacion/convertir-usd';
+import type { CotizacionUsada } from '@/lib/facturacion/dolar-historico';
 
 export type FilaUsd = { id: string; cabana: string; huesped: string; origen: string; checkIn: string; checkOut: string; noches: number; usd: number };
 type Accion = (items: Array<{ id: string; cotizacion: number }>) => Promise<{ error: string } | { actualizadas: number }>;
+type Historico = (fechas: string[]) => Promise<{ error: string } | { cotizaciones: Record<string, CotizacionUsada | null> }>;
 
 const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`;
 const dolares = (n: number) => `US$ ${n.toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
@@ -18,14 +20,40 @@ const aNumero = (v: string) => {
 };
 
 // Tools → pasar a pesos las reservas cobradas en dólares con la cotización que cargue el admin.
-export default function ConvertirUsd({ filas, convertir }: { filas: FilaUsd[]; convertir: Accion }) {
+export default function ConvertirUsd({ filas, convertir, historico }: { filas: FilaUsd[]; convertir: Accion; historico: Historico }) {
   const router = useRouter();
   const [general, setGeneral] = useState('');
   const [elegidas, setElegidas] = useState<Set<string>>(new Set());
   const [mensaje, setMensaje] = useState<{ ok: boolean; texto: string } | null>(null);
   const [pendiente, empezar] = useTransition();
+  const [buscando, empezarBusqueda] = useTransition();
+  // Dólar histórico por fecha de check-in (null = no se usa, se toma el valor manual).
+  const [historicas, setHistoricas] = useState<Record<string, CotizacionUsada | null> | null>(null);
 
   const cot = aNumero(general);
+  // Cotización de cada fila: la histórica de su check-in; si no hay, el valor manual.
+  const usada = (f: FilaUsd): CotizacionUsada | null => {
+    const h = historicas?.[f.checkIn];
+    if (h && cotizacionValida(h.valor)) return h;
+    return cotizacionValida(cot) ? { fecha: '', valor: cot } : null;
+  };
+
+  const usarHistorico = () =>
+    empezarBusqueda(async () => {
+      const r = await historico(filas.map((f) => f.checkIn));
+      if ('error' in r) {
+        setHistoricas(null);
+        setMensaje({ ok: false, texto: r.error });
+        return;
+      }
+      setHistoricas(r.cotizaciones);
+      const sin = filas.filter((f) => !r.cotizaciones[f.checkIn]).length;
+      setMensaje(
+        sin
+          ? { ok: false, texto: `Dólar histórico cargado. ${sin} reserva(s) sin cotización para su fecha: usan el valor manual.` }
+          : { ok: true, texto: 'Dólar histórico cargado: cada reserva usa la venta del oficial del día de su check-in.' },
+      );
+    });
   const elegir = (id: string, si: boolean) =>
     setElegidas((s) => {
       const n = new Set(s);
@@ -41,15 +69,18 @@ export default function ConvertirUsd({ filas, convertir }: { filas: FilaUsd[]; c
     for (const f of filas) {
       if (!elegidas.has(f.id)) continue;
       usd += f.usd;
-      if (cotizacionValida(cot)) ars += pesosDeUsd(f.usd, cot);
+      const u = usada(f);
+      if (u) ars += pesosDeUsd(f.usd, u.valor);
     }
     return { usd, ars };
-  }, [filas, elegidas, cot]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filas, elegidas, cot, historicas]);
 
   const aplicar = () => {
-    if (!cotizacionValida(cot)) return setMensaje({ ok: false, texto: 'Cargá un valor del dólar válido.' });
+    const marcadas = filas.filter((f) => elegidas.has(f.id));
+    if (marcadas.some((f) => !usada(f))) return setMensaje({ ok: false, texto: 'Cargá un valor del dólar válido (o tocá Dólar histórico API).' });
     if (!confirm(`¿Guardar Monto (ARS) en ${elegidas.size} reservas por ${pesos(resumen.ars)} en total?`)) return;
-    const items = filas.filter((f) => elegidas.has(f.id)).map((f) => ({ id: f.id, cotizacion: cot }));
+    const items = marcadas.map((f) => ({ id: f.id, cotizacion: usada(f)!.valor }));
     empezar(async () => {
       const r = await convertir(items);
       if ('error' in r) setMensaje({ ok: false, texto: r.error });
@@ -65,13 +96,13 @@ export default function ConvertirUsd({ filas, convertir }: { filas: FilaUsd[]; c
     <section className="space-y-4">
       <h2 className="text-2xl font-bold">Pasar dólares a pesos</h2>
       <p className="text-sm text-valle-dark/70">
-        Reservas con Monto (USD) cargado, Monto (ARS) vacío o en 0, y check-in anterior a hoy. Cargá el valor del dólar, marcá las reservas y tocá
+        Reservas con Monto (USD) cargado, Monto (ARS) vacío o en 0, y check-in anterior a hoy. Cargá el valor del dólar (o tocá &quot;Dólar histórico API&quot;: venta del oficial del día del check-in, o del día hábil anterior), marcá las reservas y tocá
         Aplicar: se guarda Monto (ARS) = Monto (USD) × valor del dólar, que pasa a ser el Total en pesos de Facturación. Monto (USD) no se toca.
       </p>
 
       <div className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 shadow">
         <label className="text-sm">
-          Valor del dólar
+          {historicas ? 'Valor manual (solo filas sin dato de la API)' : 'Valor del dólar'}
           <input
             inputMode="decimal"
             value={general}
@@ -82,14 +113,32 @@ export default function ConvertirUsd({ filas, convertir }: { filas: FilaUsd[]; c
         </label>
         <div className="text-sm">
           <b>{elegidas.size}</b> elegidas · {dolares(Math.round(resumen.usd * 100) / 100)} → <b>{pesos(resumen.ars)}</b>
+          <span className="block text-xs text-valle-dark/60">
+            {historicas ? 'Usando dólar histórico de la API (por fecha de check-in)' : 'Usando el valor manual'}
+          </span>
         </div>
-        <button
-          onClick={aplicar}
-          disabled={pendiente || elegidas.size === 0}
-          className="rounded-lg bg-valle-dark px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
-        >
-          {pendiente ? 'Guardando…' : `Aplicar ${elegidas.size || ''}`}
-        </button>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {historicas ? (
+            <button onClick={() => { setHistoricas(null); setMensaje(null); }} className="text-sm underline">
+              Volver al valor manual
+            </button>
+          ) : (
+            <button
+              onClick={usarHistorico}
+              disabled={buscando || filas.length === 0}
+              className="rounded-lg border border-valle-dark px-4 py-2 text-sm font-semibold text-valle-dark disabled:opacity-50"
+            >
+              {buscando ? 'Buscando…' : 'Dólar histórico API'}
+            </button>
+          )}
+          <button
+            onClick={aplicar}
+            disabled={pendiente || elegidas.size === 0}
+            className="rounded-lg bg-valle-dark px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+          >
+            {pendiente ? 'Guardando…' : `Aplicar ${elegidas.size || ''}`}
+          </button>
+        </div>
       </div>
 
       {mensaje && <p className={`rounded-lg px-4 py-2 ${mensaje.ok ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>{mensaje.texto}</p>}
@@ -111,12 +160,13 @@ export default function ConvertirUsd({ filas, convertir }: { filas: FilaUsd[]; c
                 <th className="pr-3">Huésped</th>
                 <th className="pr-3">Origen</th>
                 <th className="pr-3 text-right">Monto (USD)</th>
+                <th className="pr-3 text-right">Dólar usado</th>
                 <th className="text-right">Monto (ARS) a guardar</th>
               </tr>
             </thead>
             <tbody>
               {filas.map((f) => {
-                const valida = cotizacionValida(cot);
+                const u = usada(f);
                 return (
                   <tr key={f.id} className={`border-b last:border-0 ${elegidas.has(f.id) ? 'bg-amber-50' : ''}`}>
                     <td className="py-1 pr-2">
@@ -129,7 +179,17 @@ export default function ConvertirUsd({ filas, convertir }: { filas: FilaUsd[]; c
                     <td className="pr-3">{f.huesped || '(sin nombre)'}</td>
                     <td className="pr-3">{f.origen}</td>
                     <td className="whitespace-nowrap pr-3 text-right">{dolares(f.usd)}</td>
-                    <td className="whitespace-nowrap text-right">{valida ? pesos(pesosDeUsd(f.usd, cot)) : '—'}</td>
+                    <td className="whitespace-nowrap pr-3 text-right">
+                      {u ? (
+                        <>
+                          {pesos(u.valor)}
+                          {u.fecha && <span className="block text-xs text-valle-dark/60">oficial venta {fechaAR(u.fecha)}</span>}
+                        </>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap text-right">{u ? pesos(pesosDeUsd(f.usd, u.valor)) : '—'}</td>
                   </tr>
                 );
               })}

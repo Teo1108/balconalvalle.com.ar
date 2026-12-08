@@ -29,8 +29,9 @@ import AccionesGasto from '@/components/admin/acciones-gasto';
 import PreciosForm from '@/components/admin/precios-form';
 import ImportarBooking from '@/components/admin/importar-booking';
 import ConvertirUsd from '@/components/admin/convertir-usd';
+import BorrarRecibo from '@/components/admin/borrar-recibo';
 import { candidatasUsd } from '@/lib/facturacion/convertir-usd';
-import { convertirUsdAPesos, importarCsvBooking, agregarGasto, eliminarGasto, emitirRecibo, guardarPrecios, modificarGasto, marcarPagada, modificarReserva, salir, sincronizarAhora } from './acciones';
+import { convertirUsdAPesos, dolarHistorico, eliminarRecibo, importarCsvBooking, agregarGasto, eliminarGasto, emitirRecibo, guardarPrecios, modificarGasto, marcarPagada, modificarReserva, salir, sincronizarAhora } from './acciones';
 
 const PESTANAS = [
   ['resumen', 'Resumen'],
@@ -192,6 +193,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
               ? 'No se guardaron los precios: cada precio tiene que ser mayor a 0 y cada mes tiene que tener temporada.'
             : searchParams.error === 'pagada'
               ? 'No se pudo marcar la reserva como pagada.'
+              : searchParams.error === 'borrar-recibo'
+                ? 'No se pudo borrar el recibo.'
               : searchParams.error === 'modificar'
                 ? 'No se pudo modificar la reserva: revisá que los números sean válidos.'
               : 'No se pudo emitir el recibo: revisá el monto y la fecha.'}
@@ -540,6 +543,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         <ConvertirUsd
           filas={candidatasUsd(reservas, hoy).map((r) => ({ id: r.id!, cabana: NOMBRE_CABANA[r.cabana], huesped: r.huesped, origen: r.origen, checkIn: r.checkIn, checkOut: r.checkOut, noches: r.noches, usd: r.montoUsd! }))}
           convertir={convertirUsdAPesos}
+          historico={dolarHistorico}
         />
       )}
 
@@ -701,6 +705,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
             {[...recibos].sort((a, b) => b.numero.localeCompare(a.numero)).map((r) => (
               <li key={r.numero}>
                 <Link href={`/admin/recibos/${r.numero}`} className="underline">{r.numero}</Link> · {fechaAR(r.fecha)} · {r.huesped} · {pesos(r.recibido)}
+                {r.id && <BorrarRecibo r={{ id: r.id, numero: r.numero, fecha: r.fecha, huesped: r.huesped, recibido: r.recibido }} eliminar={eliminarRecibo} />}
               </li>
             ))}
           </ul>

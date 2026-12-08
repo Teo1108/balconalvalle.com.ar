@@ -11,6 +11,7 @@ import { conPrecioDeNota } from '@/lib/facturacion/precio-nota';
 import { ejecutarSync, filaDesdeAirtable, guardarTarifas, leerReservas } from '@/lib/facturacion/sync';
 import { tarifasDelFormulario } from '@/lib/facturacion/tarifas';
 import { candidatasUsd, cotizacionValida, pesosDeUsd } from '@/lib/facturacion/convertir-usd';
+import { cotizacionDelDia, indicePorFecha, leerSerieDolarOficial, type CotizacionUsada } from '@/lib/facturacion/dolar-historico';
 import { CATEGORIAS_GASTO } from '@/lib/facturacion/analisis';
 import { borrarGasto, editarGasto, guardarGasto } from '@/lib/facturacion/datos-analisis';
 import type { FilaGasto } from '@/lib/facturacion/analisis';
@@ -100,6 +101,15 @@ export async function eliminarGasto(form: FormData) {
   if (!ID_AIRTABLE.test(id)) redirect(`${volver}&error=gasto`);
   await borrarGasto(id);
   redirect(volver);
+}
+
+// Borra un recibo (tabla Recibos de Airtable) desde la pestaña Recibos.
+export async function eliminarRecibo(form: FormData) {
+  await exigirSesion();
+  const id = String(form.get('id') ?? '');
+  if (!ID_AIRTABLE.test(id)) redirect('/admin?tab=recibos&error=borrar-recibo');
+  await borrar(TABLAS.recibos, [id]);
+  redirect('/admin?tab=recibos');
 }
 
 // Marca una reserva como pagada (casilla "Pagada" en Reservas calendario) y
@@ -320,6 +330,21 @@ export async function importarCsvBooking(textos: string[], aplicar: boolean): Pr
 }
 
 // --- Tools: pasar dólares a pesos ---
+
+// Dólar oficial (venta) del día de cada check-in, o del día hábil anterior.
+export async function dolarHistorico(
+  fechas: string[],
+): Promise<{ error: string } | { cotizaciones: Record<string, CotizacionUsada | null> }> {
+  await exigirSesion();
+  const validas = Array.from(new Set((Array.isArray(fechas) ? fechas : []).map(String))).filter((f) => /^\d{4}-\d{2}-\d{2}$/.test(f));
+  if (!validas.length || validas.length > 500) return { error: 'No hay fechas para buscar.' };
+  try {
+    const indice = indicePorFecha(await leerSerieDolarOficial());
+    return { cotizaciones: Object.fromEntries(validas.map((f) => [f, cotizacionDelDia(indice, f)])) };
+  } catch (e) {
+    return { error: `No se pudo traer el dólar histórico (${e instanceof Error ? e.message : String(e)}). Cargá el valor a mano.` };
+  }
+}
 
 // Guarda Monto (ARS) = Monto (USD) × cotización en las reservas elegidas. Vuelve a
 // leer Airtable y solo toca las que siguen sin pesos (no pisa pesos ya cargados).
