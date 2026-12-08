@@ -69,12 +69,13 @@ describe('protocolo MCP', () => {
 describe('herramientas', () => {
   it('facturacion devuelve totales del período', async () => {
     const r = resultado(await llamar('tools/call', { name: 'facturacion', arguments: { desde: '2027-03-01', hasta: '2027-03-31' } }));
-    expect(r.totales).toEqual({ realizado: 79900, aprox: 159800 + 159800, cobrado: 0, saldoPendiente: 0 });
+    // Ana tiene Monto (USD) y no pesos: cuenta en dólares con el monto real.
+    expect(r.totales).toEqual({ realizado: 79900, aprox: 159800, cobrado: 0, saldoPendiente: 0, realizadoUsd: 0, aproxUsd: 120 });
   });
 
   it('facturacion filtra por cabaña', async () => {
     const r = resultado(await llamar('tools/call', { name: 'facturacion', arguments: { desde: '2027-03-01', hasta: '2027-03-31', cabana: 'cabana2' } }));
-    expect(r.totales.realizado + r.totales.aprox).toBe(159800);
+    expect(r.totales).toMatchObject({ realizado: 0, aprox: 0, realizadoUsd: 0, aproxUsd: 120 });
   });
 
   it('reservas lista huésped, fechas y montos reales', async () => {

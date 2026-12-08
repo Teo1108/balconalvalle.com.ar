@@ -11,6 +11,10 @@ export const CABANA_POR_HOTEL: Record<string, CabinId> = {
   '10717290': 'cabana2',
 };
 
+// IVA que Booking le suma al huésped encima del "Final amount" (no viene en el CSV).
+// Solo la cabaña 2 lo tiene: su total real es el monto del CSV + 21%.
+export const IVA_POR_CABANA: Partial<Record<CabinId, number>> = { cabana2: 0.21 };
+
 // Respaldo por nombre del aviso (mismo criterio que el mail de llegadas).
 function cabanaPorAviso(nombre: string): CabinId | undefined {
   const n = nombre.toLowerCase();
@@ -26,7 +30,8 @@ export type FilaCsvBooking = {
   checkIn: string;
   checkOut: string;
   personas: number;
-  montoUsd: number; // "Final amount": lo que pagó el huésped (0 si se canceló)
+  montoUsd: number; // total que pagó el huésped: "Final amount" + IVA de la cabaña (0 si se canceló)
+  ivaUsd: number; // IVA incluido en montoUsd
   comisionUsd: number; // solo informativa: el gasto de comisión se carga en Gastos (pago mensual)
   cancelada: boolean;
 };
@@ -76,6 +81,8 @@ export function parsearCsvBooking(texto: string): FilaCsvBooking[] {
     const cabana = CABANA_POR_HOTEL[f[c.hotel]] ?? cabanaPorAviso(c.aviso >= 0 ? f[c.aviso] : '');
     if (!cabana) throw new Error(`Hotel id desconocido: ${f[c.hotel]} (reserva ${f[c.numero]})`);
     const num = (v: string) => Math.round(Number(v || 0) * 100) / 100;
+    const final = num(f[c.monto]);
+    const iva = Math.round(final * (IVA_POR_CABANA[cabana] ?? 0) * 100) / 100;
     return {
       numero: f[c.numero],
       cabana,
@@ -83,7 +90,8 @@ export function parsearCsvBooking(texto: string): FilaCsvBooking[] {
       checkIn: f[c.checkIn],
       checkOut: f[c.checkOut],
       personas: num(f[c.personas]),
-      montoUsd: num(f[c.monto]),
+      montoUsd: Math.round((final + iva) * 100) / 100,
+      ivaUsd: iva,
       comisionUsd: num(f[c.comision]),
       cancelada: f[c.estado].toUpperCase() !== 'OK',
     };
@@ -105,6 +113,8 @@ export function mismoNombre(a: string, b: string): boolean {
   const pb = palabras(b);
   return palabras(a).some((x) => pb.some((y) => x === y || (x.length >= 4 && y.length >= 4 && (x.startsWith(y) || y.startsWith(x)))));
 }
+
+const dma = (f: string) => f.split('-').reverse().join('/');
 
 export type Consulta = { numero: string; huesped: string; checkIn: string; checkOut: string; motivo: string };
 
@@ -164,7 +174,7 @@ export function planificarImportBooking(
           (e) => e.estado !== 'Cancelada' && e.checkIn < f.checkOut && f.checkIn < e.checkOut,
         );
         if (pisa.length) {
-          consulta(`se superpone con ${pisa.map((e) => `"${e.huesped || '(sin nombre)'}" ${e.checkIn}→${e.checkOut}`).join(', ')}`);
+          consulta(`se superpone con ${pisa.map((e) => `"${e.huesped || '(sin nombre)'}" ${dma(e.checkIn)}→${dma(e.checkOut)}`).join(', ')}`);
           continue;
         }
       }

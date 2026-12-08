@@ -23,9 +23,15 @@ describe('parsearCsvBooking', () => {
     expect(filas).toHaveLength(3);
     expect(filas[0]).toEqual({
       numero: '5879811603', cabana: 'cabana2', huesped: 'Saul Sanchez', checkIn: '2026-02-02', checkOut: '2026-02-06',
-      personas: 3, montoUsd: 208.8, comisionUsd: 41.76, cancelada: false,
+      personas: 3, montoUsd: 252.65, ivaUsd: 43.85, comisionUsd: 41.76, cancelada: false,
     });
     expect(filas[1].cancelada).toBe(true);
+  });
+
+  it('la cabaña 2 suma el 21% de IVA al total; la cabaña 1 no', () => {
+    expect(parsearCsvBooking(CSV)[0]).toMatchObject({ montoUsd: 252.65, ivaUsd: 43.85, comisionUsd: 41.76 });
+    const cab1 = parsearCsvBooking(CSV.replace(/10717290/g, '9369790'))[0];
+    expect(cab1).toMatchObject({ cabana: 'cabana1', montoUsd: 208.8, ivaUsd: 0 });
   });
 
   it('si el hotel id es otro, reconoce la cabaña 2 por el nombre del aviso', () => {
@@ -45,7 +51,7 @@ describe('planificarImportBooking', () => {
     const plan = planificarImportBooking([reserva({})], csv, '2026-12-07');
     expect(plan.actualizar).toEqual([{
       id: 'rec1', numero: '5879811603',
-      fields: { 'Nro Booking': '5879811603', 'Huésped': 'Saul Sanchez', Personas: 3, 'Monto (USD)': 208.8, 'Comisión (USD)': 41.76 },
+      fields: { 'Nro Booking': '5879811603', 'Huésped': 'Saul Sanchez', Personas: 3, 'Monto (USD)': 252.65, 'Comisión (USD)': 41.76 },
     }]);
     expect(plan.crear.map((c) => c.numero)).toEqual(['5495465392', '5601389255']);
     expect(plan.crear[0].fields).toMatchObject({ UID: 'booking-5495465392', Estado: 'Cancelada', Noches: 1, 'Cabaña': 'cabana2' });
@@ -59,7 +65,7 @@ describe('planificarImportBooking', () => {
   });
 
   it('volver a importar no cambia nada (busca por número)', () => {
-    const existentes = [reserva({ nroBooking: '5879811603', huesped: 'Saul Sanchez', personas: 3, montoUsd: 208.8, comisionUsd: 41.76, checkIn: '2026-01-01' })];
+    const existentes = [reserva({ nroBooking: '5879811603', huesped: 'Saul Sanchez', personas: 3, montoUsd: 252.65, comisionUsd: 41.76, checkIn: '2026-01-01' })];
     const plan = planificarImportBooking(existentes, [csv[0]], '2026-12-07');
     expect(plan).toEqual({ actualizar: [], crear: [], sinCambios: ['5879811603'], consultar: [] });
   });

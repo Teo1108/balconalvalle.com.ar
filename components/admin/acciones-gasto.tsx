@@ -3,6 +3,7 @@
 // Lápiz (editar) y tacho (eliminar) de cada gasto en /admin.
 import { Pencil, Trash2 } from 'lucide-react';
 import type { FilaGasto } from '@/lib/facturacion/analisis';
+import { fechaAR } from '@/lib/fecha';
 
 type Accion = (form: FormData) => Promise<void>;
 const campo = 'mt-0.5 block w-full rounded-lg border border-valle-sand/60 bg-white px-2 py-1 text-sm';
@@ -68,7 +69,7 @@ export default function AccionesGasto({
       <form
         action={eliminar}
         onSubmit={(e) => {
-          if (!window.confirm(`¿Eliminar el gasto "${g.concepto}" del ${g.fecha} por ${pesos(g.monto)}?`)) e.preventDefault();
+          if (!window.confirm(`¿Eliminar el gasto "${g.concepto}" del ${fechaAR(g.fecha)} por ${pesos(g.monto)}?`)) e.preventDefault();
         }}
       >
         <input type="hidden" name="id" value={g.id} />

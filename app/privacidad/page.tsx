@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   alternates: { canonical: 'https://balconalvalle.com.ar/privacidad' },
 };
 
-const UPDATED = '14 de octubre de 2026';
+const UPDATED = '14/10/2026';
 const CONTACT_EMAIL = 'fbalda@gmail.com';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { fechaAR } from '@/lib/fecha';
 import { notFound } from 'next/navigation';
 import { leerRecibos, PIE_RECIBO } from '@/lib/facturacion/recibos';
 import BotonImprimir from './boton-imprimir';
@@ -40,7 +41,7 @@ export default async function ReciboPage({ params }: { params: { numero: string 
         <p className="text-sm text-valle-dark/70">Valle Grande, San Rafael, Mendoza</p>
         <div className="my-6 flex justify-between border-y py-3">
           <span className="font-semibold">Recibo {recibo.numero}</span>
-          <span>{recibo.fecha}</span>
+          <span>{fechaAR(recibo.fecha)}</span>
         </div>
         <dl className="space-y-2">
           {filas.map(([k, v]) => (

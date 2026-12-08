@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { fechaAR } from '@/lib/fecha';
 import AdminNavbar from '@/components/admin/admin-navbar';
 import CalendarioAdmin from '@/components/admin/calendario-admin';
 import GraficoFacturacion from '@/components/admin/grafico-facturacion';
@@ -47,6 +48,7 @@ type Pestana = (typeof PESTANAS)[number][0];
 export const dynamic = 'force-dynamic';
 
 const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`;
+const dolares = (n: number) => `US$ ${n.toLocaleString('es-AR', { maximumFractionDigits: 2 })}`;
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
 // Por defecto: todos los días del mes en curso.
@@ -122,13 +124,20 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
   const estadia = estadiaPromedio(reservas, desde, hasta, cabana);
   const libres = nochesLibres(reservas, hoy);
   const listaHuecos = huecos(reservas, hoy).filter((h) => !cabana || h.cabana === cabana);
-  const ddmm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
+  const ddmm = fechaAR;
 
   // Año a comparar: el del "hasta" del filtro.
   const anio = Number(hasta.slice(0, 4));
   const comparacion = comparacionAnual(reservas, anio, cabana);
-  const sumaComp = (k: 'nochesActual' | 'nochesAnterior' | 'facturadoActual' | 'facturadoAnterior') =>
+  const sumaComp = (k: 'nochesActual' | 'nochesAnterior' | 'facturadoActual' | 'facturadoAnterior' | 'facturadoUsdActual' | 'facturadoUsdAnterior') =>
     comparacion.reduce((s, m) => s + m[k], 0);
+  // Pesos y, si hay, los dólares debajo (sin convertir).
+  const pesosYUsd = (ars: number, usd: number) => (
+    <>
+      {pesos(ars)}
+      {usd > 0 && <span className="block text-xs font-semibold text-sky-800">+ {dolares(usd)}</span>}
+    </>
+  );
   const NOMBRE_MES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
   // Origen, anticipación, huéspedes, pre-reservas y gastos.
@@ -232,15 +241,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
       {tab === 'facturacion' && (
       <>
       <section className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        {[
-          ['Realizado', totales.realizado],
-          ['Pre-reservas y futuras (aprox.)', totales.aprox],
-          ['Cobrado', totales.cobrado],
-          ['Saldo pendiente (todas las fechas)', totales.saldoPendiente],
-        ].map(([titulo, valor]) => (
+        {([
+          ['Realizado', totales.realizado, totales.realizadoUsd],
+          ['Pre-reservas y futuras (aprox.)', totales.aprox, totales.aproxUsd],
+          ['Cobrado', totales.cobrado, 0],
+          ['Saldo pendiente (todas las fechas)', totales.saldoPendiente, 0],
+        ] as const).map(([titulo, valor, usd]) => (
           <div key={titulo} className="rounded-2xl bg-white p-4 shadow">
             <p className="text-sm text-valle-dark/70">{titulo}</p>
-            <p className="text-2xl font-bold">{pesos(valor as number)}</p>
+            <p className="text-2xl font-bold">{pesos(valor)}</p>
+            {usd > 0 && <p className="text-lg font-bold text-sky-800">+ {dolares(usd)}</p>}
           </div>
         ))}
       </section>
@@ -248,7 +258,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
       <section className="rounded-2xl bg-white p-4 shadow">
         <GraficoFacturacion barras={barras} />
         <p className="mt-2 text-xs text-valle-dark/60">
-          Montos calculados con la tabla Tarifas. Pre-reservas y noches futuras son aproximados: el huésped puede cancelar.
+          Pesos: tabla Tarifas (o el monto cargado a mano). Dólares: lo que cobró Booking, sin convertir. Pre-reservas y noches futuras pueden cancelarse.
         </p>
       </section>
 
@@ -275,7 +285,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                 <tr key={r.uid} className="border-t align-top">
                   <td className="py-2 pr-3">{NOMBRE_CABANA[r.cabana]}</td>
                   <td className="pr-3">{r.huesped || <span className="text-valle-dark/50">{r.origen}</span>}</td>
-                  <td className="whitespace-nowrap pr-3">{ddmm(r.checkIn)}/{r.checkIn.slice(0, 4)} → {ddmm(r.checkOut)}/{r.checkOut.slice(0, 4)}</td>
+                  <td className="whitespace-nowrap pr-3">{ddmm(r.checkIn)} → {ddmm(r.checkOut)}</td>
                   <td className="pr-3">{r.noches}</td>
                   <td className="pr-3">{r.personas ?? '—'}</td>
                   <td className="whitespace-nowrap pr-3">{pesos(r.precio)}{typeof r.montoUsd === 'number' && <span className="block text-xs text-valle-dark/70">+ US$ {r.montoUsd.toLocaleString('es-AR')}</span>}</td>
@@ -335,7 +345,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                 {ocupacion.meses.map((m) => (
                   <tr key={m.mes} className="border-t">
                     <td className="py-1 pr-3">
-                      {agrupacion === 'mes' ? `${m.mes.slice(5, 7)}/${m.mes.slice(0, 4)}` : ddmm(m.mes)}
+                      {fechaAR(m.mes)}
                     </td>
                     {cabanasVistas.map((c) => (
                       <td key={c} className="pr-3">{m[c] === null ? '—' : `${m[c]}%`}</td>
@@ -369,7 +379,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
           {anio} vs {anio - 1}
         </h2>
         <div className="rounded-2xl bg-white p-4 shadow">
-          <p className="mb-2 font-semibold">Facturado por mes (precio de lista, aprox.)</p>
+          <p className="mb-2 font-semibold">Facturado por mes (pesos: precio de lista aprox.; dólares: lo cobrado por Booking)</p>
           <GraficoComparacion meses={comparacion} anio={anio} />
         </div>
         <div className="overflow-x-auto rounded-2xl bg-white p-4 shadow">
@@ -389,16 +399,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                   <td className="py-1 pr-3">{NOMBRE_MES[i]}</td>
                   <td className="pr-3">{m.nochesAnterior}</td>
                   <td className="pr-3">{m.nochesActual}</td>
-                  <td className="pr-3">{pesos(m.facturadoAnterior)}</td>
-                  <td>{pesos(m.facturadoActual)}</td>
+                  <td className="pr-3">{pesosYUsd(m.facturadoAnterior, m.facturadoUsdAnterior)}</td>
+                  <td>{pesosYUsd(m.facturadoActual, m.facturadoUsdActual)}</td>
                 </tr>
               ))}
               <tr className="border-t font-bold">
                 <td className="py-1 pr-3">Total</td>
                 <td className="pr-3">{sumaComp('nochesAnterior')}</td>
                 <td className="pr-3">{sumaComp('nochesActual')}</td>
-                <td className="pr-3">{pesos(sumaComp('facturadoAnterior'))}</td>
-                <td>{pesos(sumaComp('facturadoActual'))}</td>
+                <td className="pr-3">{pesosYUsd(sumaComp('facturadoAnterior'), sumaComp('facturadoUsdAnterior'))}</td>
+                <td>{pesosYUsd(sumaComp('facturadoActual'), sumaComp('facturadoUsdActual'))}</td>
               </tr>
             </tbody>
           </table>
@@ -586,7 +596,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
             <tbody>
               {gastosPeriodo.map((g) => (
                 <tr key={g.id} className="border-t">
-                  <td className="py-1 pr-3">{g.fecha}</td>
+                  <td className="py-1 pr-3">{fechaAR(g.fecha)}</td>
                   <td className="pr-3">{g.concepto}</td>
                   <td className="pr-3">{g.categoria}</td>
                   <td className="pr-3">{g.cabana === 'Ambas' ? 'Todas' : NOMBRE_CABANA[g.cabana]}</td>
@@ -636,7 +646,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                 <tr key={r.uid} className="border-t align-top">
                   <td className="py-2 pr-3">{NOMBRE_CABANA[r.cabana]}</td>
                   <td className="pr-3">{r.huesped || <span className="text-valle-dark/50">Booking</span>}</td>
-                  <td className="pr-3 whitespace-nowrap">{r.checkIn} → {r.checkOut} ({r.noches} n.)</td>
+                  <td className="pr-3 whitespace-nowrap">{fechaAR(r.checkIn)} → {fechaAR(r.checkOut)} ({r.noches} n.)</td>
                   <td className="whitespace-nowrap pr-3">{pesos(r.precio)}{typeof r.montoUsd === 'number' && <span className="block text-xs text-valle-dark/70">+ US$ {r.montoUsd.toLocaleString('es-AR')}</span>}</td>
                   <td className="pr-3">{pesos(recibidoPorReserva(r.uid))}</td>
                   <td className="max-w-xs whitespace-pre-line pr-3 text-xs text-valle-dark/80">{r.descripcion || '—'}</td>
@@ -666,7 +676,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
           <ul className="space-y-1 text-sm">
             {[...recibos].sort((a, b) => b.numero.localeCompare(a.numero)).map((r) => (
               <li key={r.numero}>
-                <Link href={`/admin/recibos/${r.numero}`} className="underline">{r.numero}</Link> · {r.fecha} · {r.huesped} · {pesos(r.recibido)}
+                <Link href={`/admin/recibos/${r.numero}`} className="underline">{r.numero}</Link> · {fechaAR(r.fecha)} · {r.huesped} · {pesos(r.recibido)}
               </li>
             ))}
           </ul>

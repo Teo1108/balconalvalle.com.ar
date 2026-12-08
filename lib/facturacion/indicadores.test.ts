@@ -114,8 +114,13 @@ describe('comparacionAnual', () => {
   it('devuelve los 12 meses con noches y facturado de cada año', () => {
     const c = comparacionAnual(reservas, 2026);
     expect(c).toHaveLength(12);
-    expect(c[2]).toEqual({ mes: '03', nochesActual: 2, nochesAnterior: 3, facturadoActual: 200, facturadoAnterior: 300 });
-    expect(c[0]).toEqual({ mes: '01', nochesActual: 0, nochesAnterior: 0, facturadoActual: 0, facturadoAnterior: 0 });
+    expect(c[2]).toEqual({ mes: '03', nochesActual: 2, nochesAnterior: 3, facturadoActual: 200, facturadoAnterior: 300, facturadoUsdActual: 0, facturadoUsdAnterior: 0 });
+    expect(c[0]).toEqual({ mes: '01', nochesActual: 0, nochesAnterior: 0, facturadoActual: 0, facturadoAnterior: 0, facturadoUsdActual: 0, facturadoUsdAnterior: 0 });
+  });
+
+  it('una reserva con monto en USD y sin pesos suma en dólares, no en pesos', () => {
+    const c = comparacionAnual([r('2025-01-09', '2025-01-11', { noches: 2, precio: 0, montoUsd: 136.18 })], 2026);
+    expect(c[0]).toMatchObject({ nochesAnterior: 2, facturadoAnterior: 0, facturadoUsdAnterior: 136.18 });
   });
 
   it('filtra por cabaña', () => {

@@ -5,6 +5,7 @@ import { NOMBRE_CABANA as NOMBRE, type CabinId, type CabinMonth } from '@/lib/di
 import { fechasEntre } from '@/lib/facturacion/indicadores';
 import { libresRestantes, type ResumenMes } from '@/lib/facturacion/resumen';
 import EditarReserva from './editar-reserva';
+import { fechaAR } from '@/lib/fecha';
 import type { DatosModernos } from '@/lib/facturacion/resumen-moderno';
 import { BarrasPorCabana, LineaAcumulada } from './graficos-resumen';
 import GraficosModernos from './graficos-modernos';
@@ -12,7 +13,7 @@ import GraficosModernos from './graficos-modernos';
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
 const DIAS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'];
 const pesos = (n: number) => `$${n.toLocaleString('es-AR')}`;
-const ddmm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`;
+const ddmm = fechaAR;
 
 const tarjeta = 'rounded-2xl bg-white p-5 shadow-sm ring-1 ring-valle-sand/40';
 const titulo = 'text-sm font-medium text-valle-dark/70';
@@ -119,7 +120,7 @@ function mover(mes: string, delta: number): string {
 type Accion = (form: FormData) => Promise<void>;
 
 function PorCobrar({ s, tab, marcarPagada, modificar }: { s: ResumenMes; tab: string; marcarPagada: Accion; modificar: Accion }) {
-  const fecha = (f: string) => `${ddmm(f)}/${f.slice(0, 4)}`;
+  const fecha = fechaAR;
   return (
     <div className={tarjeta}>
       <p className={titulo}>Por cobrar: ingresos de los últimos 3 días sin marcar como pagados ({s.porCobrar.length})</p>

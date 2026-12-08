@@ -20,10 +20,25 @@ const recibo = (p: Partial<FilaRecibo> = {}): FilaRecibo => ({
 const base = { preReservas: [], recibos: [], tarifas: T, desde: '2027-03-01', hasta: '2027-03-31', agrupacion: 'mes' as const };
 
 describe('armarReporte', () => {
+  it('una reserva con monto en USD y sin pesos cuenta solo en dólares, con el monto real', () => {
+    const r = armarReporte({ ...base, reservas: [reserva({ montoUsd: 300, pagada: true })], hoy: '2027-03-11' });
+    expect(r.totales).toMatchObject({ realizado: 0, aprox: 0, cobrado: 0, realizadoUsd: 100, aproxUsd: 200 });
+  });
+
+  it('Monto (ARS) en 0 no cuenta como cargado: manda el USD', () => {
+    const r = armarReporte({ ...base, reservas: [reserva({ montoUsd: 300, montoArs: 0, precio: 0 })], hoy: '2027-03-11' });
+    expect(r.totales).toMatchObject({ realizado: 0, realizadoUsd: 100, aproxUsd: 200 });
+  });
+
+  it('si además tiene pesos cargados a mano, cuenta en pesos', () => {
+    const r = armarReporte({ ...base, reservas: [reserva({ montoUsd: 300, montoArs: 30000, precio: 30000 })], hoy: '2027-03-11' });
+    expect(r.totales).toMatchObject({ realizado: 10000, aprox: 20000, realizadoUsd: 0, aproxUsd: 0 });
+  });
+
   it('reparte las noches entre realizado y aprox. según hoy', () => {
     const r = armarReporte({ ...base, reservas: [reserva()], hoy: '2027-03-11' });
     expect(r.totales).toMatchObject({ realizado: 79900, aprox: 159800 });
-    expect(r.barras).toEqual([{ clave: '2027-03', realizado: 79900, aprox: 159800, cobrado: 0 }]);
+    expect(r.barras).toEqual([{ clave: '2027-03', realizado: 79900, aprox: 159800, cobrado: 0, realizadoUsd: 0, aproxUsd: 0 }]);
   });
 
   it('la agrupación semanal empieza el lunes', () => {
@@ -81,7 +96,7 @@ describe('armarReporte', () => {
       recibos: [recibo()],
       hoy: '2027-03-01',
     });
-    expect(r.totales).toEqual({ realizado: 0, aprox: 79900, cobrado: 0, saldoPendiente: 0 });
+    expect(r.totales).toEqual({ realizado: 0, aprox: 79900, cobrado: 0, saldoPendiente: 0, realizadoUsd: 0, aproxUsd: 0 });
   });
 
   it('solo cuenta noches dentro del rango', () => {

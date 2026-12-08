@@ -23,8 +23,13 @@ export type FilaRecibo = {
 // Pre-reserva de Ellie con la seña sin pagar (Appointments, pending_payment).
 export type PreReserva = { eventId: string; cabana: CabinId; checkIn: string; checkOut: string };
 
-export type Barra = { clave: string; realizado: number; aprox: number; cobrado: number };
-export type Totales = { realizado: number; aprox: number; cobrado: number; saldoPendiente: number };
+// Los montos en USD van aparte (sin convertir): reservas con Monto (USD) real y sin Monto (ARS).
+export type Barra = { clave: string; realizado: number; aprox: number; cobrado: number; realizadoUsd: number; aproxUsd: number };
+export type Totales = { realizado: number; aprox: number; cobrado: number; saldoPendiente: number; realizadoUsd: number; aproxUsd: number };
+
+// Reserva que se factura en dólares: tiene el monto real en USD y no tiene pesos cargados a mano
+// (un Monto (ARS) en 0 cuenta como no cargado).
+export const enDolares = (r: FilaReserva) => (r.montoUsd ?? 0) > 0 && !((r.montoArs ?? 0) > 0);
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 
@@ -70,18 +75,22 @@ export function armarReporte(p: {
   const baldes = new Map<string, Barra>();
   const balde = (fecha: string) => {
     const clave = claveDe(fecha, p.agrupacion);
-    if (!baldes.has(clave)) baldes.set(clave, { clave, realizado: 0, aprox: 0, cobrado: 0 });
+    if (!baldes.has(clave)) baldes.set(clave, { clave, realizado: 0, aprox: 0, cobrado: 0, realizadoUsd: 0, aproxUsd: 0 });
     return baldes.get(clave)!;
   };
 
   // Reservas: precio guardado al sincronizar (no cambia si después suben las tarifas).
   const reservas = p.reservas.filter((r) => r.estado !== 'Cancelada' && deLaCabana(r));
+  // Las de dólares cuentan solo en USD con el monto real (no el aproximado de Tarifas).
   for (const r of reservas) {
-    const precio = r.noches > 0 ? r.precio / r.noches : 0;
+    const usd = enDolares(r);
+    const total = usd ? r.montoUsd! : r.precio;
+    const precio = r.noches > 0 ? total / r.noches : 0;
     for (const noche of nochesDe(r.checkIn, r.checkOut)) {
       if (!enRango(noche)) continue;
-      if (noche < p.hoy) balde(noche).realizado += precio;
-      else balde(noche).aprox += precio;
+      const b = balde(noche);
+      if (noche < p.hoy) usd ? (b.realizadoUsd += precio) : (b.realizado += precio);
+      else usd ? (b.aproxUsd += precio) : (b.aprox += precio);
     }
   }
 
@@ -107,7 +116,7 @@ export function armarReporte(p: {
   // Reserva marcada como pagada: lo que falta para el total (precio guardado
   // menos la seña de los recibos) se cuenta cobrado el día del check-in.
   const pagadas = new Set<string>();
-  for (const r of reservas.filter((x) => x.pagada)) {
+  for (const r of reservas.filter((x) => x.pagada && !enDolares(x))) {
     pagadas.add(r.uid);
     const sena = p.recibos.filter((x) => x.reservaUid === r.uid).reduce((s, x) => s + x.recibido, 0);
     const resto = r.precio - sena;
@@ -115,7 +124,7 @@ export function armarReporte(p: {
   }
 
   const barras = Array.from(baldes.values()).sort((a, b) => a.clave.localeCompare(b.clave));
-  const sumar = (k: 'realizado' | 'aprox' | 'cobrado') => barras.reduce((s, b) => s + b[k], 0);
+  const sumar = (k: 'realizado' | 'aprox' | 'cobrado' | 'realizadoUsd' | 'aproxUsd') => barras.reduce((s, b) => s + b[k], 0);
 
   return {
     barras,
@@ -123,6 +132,8 @@ export function armarReporte(p: {
       realizado: sumar('realizado'),
       aprox: sumar('aprox'),
       cobrado: sumar('cobrado'),
+      realizadoUsd: sumar('realizadoUsd'),
+      aproxUsd: sumar('aproxUsd'),
       saldoPendiente: saldoPendiente(recibos.filter((r) => !canceladas.has(r.reservaUid) && !pagadas.has(r.reservaUid))),
     },
   };

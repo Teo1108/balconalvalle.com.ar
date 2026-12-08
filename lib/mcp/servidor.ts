@@ -77,7 +77,7 @@ const HERRAMIENTAS: Herramienta[] = [
     name: 'facturacion',
     title: 'Facturación',
     description:
-      'Facturación de las cabañas en un período: realizado (noches ya pasadas), aprox. (noches futuras y pre-reservas, pueden cancelarse) y cobrado (recibos), agrupado por día, semana o mes, con totales y saldo pendiente. Montos en pesos calculados con la tabla de tarifas.',
+      'Facturación de las cabañas en un período: realizado (noches ya pasadas), aprox. (noches futuras y pre-reservas, pueden cancelarse) y cobrado (recibos), agrupado por día, semana o mes, con totales y saldo pendiente. Montos en pesos calculados con la tabla de tarifas (o el monto en pesos cargado a mano); las reservas con monto real en dólares y sin pesos van aparte en realizadoUsd y aproxUsd, sin convertir.',
     inputSchema: {
       type: 'object',
       properties: { ...PROP_FECHAS, agrupacion: { type: 'string', enum: ['dia', 'semana', 'mes'], description: 'Agrupar por día, semana o mes. Por defecto: mes.' } },
@@ -86,7 +86,7 @@ const HERRAMIENTAS: Herramienta[] = [
       const { desde, hasta, cabana } = fechasYCabana(args, d.hoy);
       const agrupacion = agrupacionDe(args);
       const r = armarReporte({ reservas: d.reservas, preReservas: d.preReservas, recibos: d.recibos, tarifas: d.tarifas, desde, hasta, agrupacion, hoy: d.hoy, cabana });
-      return { desde, hasta, cabana: cabana ?? 'todas', agrupacion, moneda: 'ARS', ...r };
+      return { desde, hasta, cabana: cabana ?? 'todas', agrupacion, moneda: 'ARS (campos *Usd en dólares)', ...r };
     },
   },
   {
@@ -181,7 +181,7 @@ const HERRAMIENTAS: Herramienta[] = [
   {
     name: 'comparacion_anual',
     title: 'Comparación con el año anterior',
-    description: 'Mes por mes: noches ocupadas y facturado aprox. de un año contra el año anterior.',
+    description: 'Mes por mes: noches ocupadas y facturado de un año contra el año anterior. Facturado en pesos (precio de lista aprox.); las reservas con monto real en dólares y sin pesos van aparte en facturadoUsd*, sin convertir.',
     inputSchema: {
       type: 'object',
       properties: {

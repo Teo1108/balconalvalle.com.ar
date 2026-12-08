@@ -255,6 +255,8 @@ export type FilaSimBooking = {
   personas: number;
   montoUsd: number;
   comisionUsd: number;
+  ivaUsd: number; // incluido en el total (cabaña 2)
+  netoUsd: number; // total menos comisión: lo que queda
   estado: string; // OK / Cancelada según el CSV
   cambios: string[]; // campos de Airtable que se escriben
   motivo?: string; // solo en Revisar
@@ -306,6 +308,8 @@ export async function importarCsvBooking(textos: string[], aplicar: boolean): Pr
       personas: f.personas,
       montoUsd: f.montoUsd,
       comisionUsd: f.comisionUsd,
+      ivaUsd: f.ivaUsd,
+      netoUsd: Math.round((f.montoUsd - f.comisionUsd) * 100) / 100,
       estado: f.cancelada ? 'Cancelada' : 'OK',
     }));
     return { filas, aplicado: aplicar };

@@ -1,7 +1,7 @@
 // Indicadores de ocupación a partir de las reservas sincronizadas.
 // Se cuentan noches: una reserva 10→12 ocupa las noches del 10 y del 11.
 import { abiertaEn, CABIN_IDS, porCabana, type CabinId } from '@/lib/disponibilidad';
-import { claveDe, type Agrupacion } from './reporte';
+import { claveDe, enDolares, type Agrupacion } from './reporte';
 import type { FilaReserva } from './sync';
 
 const DIA_MS = 24 * 60 * 60 * 1000;
@@ -107,6 +107,8 @@ export type MesComparado = {
   nochesAnterior: number;
   facturadoActual: number;
   facturadoAnterior: number;
+  facturadoUsdActual: number; // reservas con monto real en USD y sin pesos (sin convertir)
+  facturadoUsdAnterior: number;
 };
 
 // Mes a mes: noches ocupadas y facturado (precio guardado por noche) del año
@@ -118,21 +120,33 @@ export function comparacionAnual(reservas: FilaReserva[], anio: number, cabana?:
     nochesAnterior: 0,
     facturadoActual: 0,
     facturadoAnterior: 0,
+    facturadoUsdActual: 0,
+    facturadoUsdAnterior: 0,
   }));
   for (const r of vigentes(reservas)) {
     if (cabana && r.cabana !== cabana) continue;
-    const porNoche = r.noches > 0 ? r.precio / r.noches : 0;
+    const usd = enDolares(r);
+    const porNoche = r.noches > 0 ? (usd ? r.montoUsd! : r.precio) / r.noches : 0;
     for (let d = r.checkIn; d < r.checkOut; d = sumarDias(d, 1)) {
       const a = Number(d.slice(0, 4));
       const m = meses[Number(d.slice(5, 7)) - 1];
       if (a === anio) {
         m.nochesActual += 1;
-        m.facturadoActual += porNoche;
+        if (usd) m.facturadoUsdActual += porNoche;
+        else m.facturadoActual += porNoche;
       } else if (a === anio - 1) {
         m.nochesAnterior += 1;
-        m.facturadoAnterior += porNoche;
+        if (usd) m.facturadoUsdAnterior += porNoche;
+        else m.facturadoAnterior += porNoche;
       }
     }
   }
-  return meses.map((m) => ({ ...m, facturadoActual: Math.round(m.facturadoActual), facturadoAnterior: Math.round(m.facturadoAnterior) }));
+  const centavos = (n: number) => Math.round(n * 100) / 100;
+  return meses.map((m) => ({
+    ...m,
+    facturadoActual: Math.round(m.facturadoActual),
+    facturadoAnterior: Math.round(m.facturadoAnterior),
+    facturadoUsdActual: centavos(m.facturadoUsdActual),
+    facturadoUsdAnterior: centavos(m.facturadoUsdAnterior),
+  }));
 }
