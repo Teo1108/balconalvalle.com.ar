@@ -20,8 +20,13 @@ const recibo = (p: Partial<FilaRecibo> = {}): FilaRecibo => ({
 const base = { preReservas: [], recibos: [], tarifas: T, desde: '2027-03-01', hasta: '2027-03-31', agrupacion: 'mes' as const };
 
 describe('armarReporte', () => {
-  it('una reserva con monto en USD y sin pesos cuenta solo en dólares, con el monto real', () => {
-    const r = armarReporte({ ...base, reservas: [reserva({ montoUsd: 300, pagada: true })], hoy: '2027-03-11' });
+  it('con precio de Tarifas y dólares cuenta en pesos (los dólares quedan como dato)', () => {
+    const r = armarReporte({ ...base, reservas: [reserva({ montoUsd: 300 })], hoy: '2027-03-11' });
+    expect(r.totales).toMatchObject({ realizado: 79900, aprox: 159800, realizadoUsd: 0, aproxUsd: 0 });
+  });
+
+  it('sin ningún precio en pesos y con dólares cuenta solo en dólares, con el monto real', () => {
+    const r = armarReporte({ ...base, reservas: [reserva({ montoUsd: 300, precio: 0, pagada: true })], hoy: '2027-03-11' });
     expect(r.totales).toMatchObject({ realizado: 0, aprox: 0, cobrado: 0, realizadoUsd: 100, aproxUsd: 200 });
   });
 
@@ -29,9 +34,9 @@ describe('armarReporte', () => {
     const r = armarReporte({
       ...base,
       reservas: [
-        reserva({ uid: 'a', montoUsd: 300, pagada: true }),
-        reserva({ uid: 'b', montoUsd: 120, origen: 'Booking', estado: 'Realizada', checkIn: '2027-03-01', checkOut: '2027-03-02', noches: 1 }),
-        reserva({ uid: 'c', montoUsd: 90, checkIn: '2027-03-20', checkOut: '2027-03-21', noches: 1 }),
+        reserva({ uid: 'a', montoUsd: 300, precio: 0, pagada: true }),
+        reserva({ uid: 'b', montoUsd: 120, precio: 0, origen: 'Booking', estado: 'Realizada', checkIn: '2027-03-01', checkOut: '2027-03-02', noches: 1 }),
+        reserva({ uid: 'c', montoUsd: 90, precio: 0, checkIn: '2027-03-20', checkOut: '2027-03-21', noches: 1 }),
       ],
       hoy: '2027-03-11',
     });
@@ -39,7 +44,7 @@ describe('armarReporte', () => {
   });
 
   it('una reserva en dólares pagada no deja saldo pendiente en pesos por su seña', () => {
-    const r = armarReporte({ ...base, reservas: [reserva({ montoUsd: 300, pagada: true })], recibos: [recibo()], hoy: '2027-03-20' });
+    const r = armarReporte({ ...base, reservas: [reserva({ montoUsd: 300, precio: 0, pagada: true })], recibos: [recibo()], hoy: '2027-03-20' });
     expect(r.totales.saldoPendiente).toBe(0);
   });
 

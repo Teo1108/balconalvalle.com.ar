@@ -28,7 +28,9 @@ import EditarReserva from '@/components/admin/editar-reserva';
 import AccionesGasto from '@/components/admin/acciones-gasto';
 import PreciosForm from '@/components/admin/precios-form';
 import ImportarBooking from '@/components/admin/importar-booking';
-import { importarCsvBooking, agregarGasto, eliminarGasto, emitirRecibo, guardarPrecios, modificarGasto, marcarPagada, modificarReserva, salir, sincronizarAhora } from './acciones';
+import ConvertirUsd from '@/components/admin/convertir-usd';
+import { candidatasUsd } from '@/lib/facturacion/convertir-usd';
+import { convertirUsdAPesos, importarCsvBooking, agregarGasto, eliminarGasto, emitirRecibo, guardarPrecios, modificarGasto, marcarPagada, modificarReserva, salir, sincronizarAhora } from './acciones';
 
 const PESTANAS = [
   ['resumen', 'Resumen'],
@@ -42,6 +44,7 @@ const PESTANAS = [
   ['recibos', 'Recibos'],
   ['precios', 'Precios'],
   ['booking', 'Importar Booking'],
+  ['convertir', 'Pasar USD a pesos'],
 ] as const;
 type Pestana = (typeof PESTANAS)[number][0];
 
@@ -206,7 +209,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         />
       )}
 
-      {tab !== 'calendario' && tab !== 'precios' && tab !== 'booking' && !resumen && (
+      {tab !== 'calendario' && tab !== 'precios' && tab !== 'booking' && tab !== 'convertir' && !resumen && (
       <form key={`${tab}-${agrupacion}-${desde}-${hasta}-${cabana ?? ''}`} className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 shadow">
         <input type="hidden" name="tab" value={tab} />
         <label className="text-sm">
@@ -532,6 +535,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
       )}
 
       {tab === 'booking' && <ImportarBooking importar={importarCsvBooking} />}
+
+      {tab === 'convertir' && (
+        <ConvertirUsd
+          filas={candidatasUsd(reservas, hoy).map((r) => ({ id: r.id!, cabana: NOMBRE_CABANA[r.cabana], huesped: r.huesped, origen: r.origen, checkIn: r.checkIn, checkOut: r.checkOut, noches: r.noches, usd: r.montoUsd! }))}
+          convertir={convertirUsdAPesos}
+        />
+      )}
 
       {tab === 'precios' && <PreciosForm tarifas={tarifas} guardar={guardarPrecios} ok={searchParams.ok === '1'} />}
 

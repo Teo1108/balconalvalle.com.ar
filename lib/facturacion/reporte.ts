@@ -39,9 +39,11 @@ export type Totales = {
 // Reserva en dólares ya cobrada: marcada como pagada, o de Booking ya realizada (Booking cobra al huésped).
 export const usdCobrado = (r: FilaReserva) => r.pagada === true || (r.origen === 'Booking' && r.estado === 'Realizada');
 
-// Reserva que se factura en dólares: tiene el monto real en USD y no tiene pesos cargados a mano
-// (un Monto (ARS) en 0 cuenta como no cargado).
-export const enDolares = (r: FilaReserva) => (r.montoUsd ?? 0) > 0 && !((r.montoArs ?? 0) > 0);
+// Regla: toda reserva cuenta en pesos con su precio (Monto (ARS), la nota o Tarifas).
+// Solo si no tiene ningún precio en pesos y sí Monto (USD) (ej. Booking importada sin
+// convertir), cuenta aparte en dólares. Un Monto (ARS) en 0 cuenta como no cargado.
+// Para pasarlas a pesos: Tools → Pasar USD a pesos.
+export const enDolares = (r: FilaReserva) => (r.montoUsd ?? 0) > 0 && !((r.montoArs ?? 0) > 0) && !(r.precio > 0);
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 const centavos = (n: number) => Math.round(n * 100) / 100;

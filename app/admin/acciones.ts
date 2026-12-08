@@ -10,6 +10,7 @@ import { leerRecibos, planRecibido, planSena, saldoDeReserva, siguienteNumero } 
 import { conPrecioDeNota } from '@/lib/facturacion/precio-nota';
 import { ejecutarSync, filaDesdeAirtable, guardarTarifas, leerReservas } from '@/lib/facturacion/sync';
 import { tarifasDelFormulario } from '@/lib/facturacion/tarifas';
+import { candidatasUsd, cotizacionValida, pesosDeUsd } from '@/lib/facturacion/convertir-usd';
 import { CATEGORIAS_GASTO } from '@/lib/facturacion/analisis';
 import { borrarGasto, editarGasto, guardarGasto } from '@/lib/facturacion/datos-analisis';
 import type { FilaGasto } from '@/lib/facturacion/analisis';
@@ -313,6 +314,30 @@ export async function importarCsvBooking(textos: string[], aplicar: boolean): Pr
       estado: f.cancelada ? 'Cancelada' : 'OK',
     }));
     return { filas, aplicado: aplicar };
+  } catch (e) {
+    return { error: e instanceof Error ? e.message : String(e) };
+  }
+}
+
+// --- Tools: pasar dólares a pesos ---
+
+// Guarda Monto (ARS) = Monto (USD) × cotización en las reservas elegidas. Vuelve a
+// leer Airtable y solo toca las que siguen sin pesos (no pisa pesos ya cargados).
+export async function convertirUsdAPesos(
+  items: Array<{ id: string; cotizacion: number }>,
+): Promise<{ error: string } | { actualizadas: number }> {
+  await exigirSesion();
+  if (!Array.isArray(items) || !items.length || items.length > 500) return { error: 'Elegí al menos una reserva.' };
+  if (items.some((i) => !ID_AIRTABLE.test(String(i?.id)) || !cotizacionValida(Number(i?.cotizacion)))) {
+    return { error: 'Hay una cotización vacía o inválida.' };
+  }
+  try {
+    const candidatas = new Map(candidatasUsd(await leerReservas(), todayAR()).map((r) => [r.id!, r]));
+    const cambios = items
+      .filter((i) => candidatas.has(i.id))
+      .map((i) => ({ id: i.id, fields: { 'Monto (ARS)': pesosDeUsd(candidatas.get(i.id)!.montoUsd!, Number(i.cotizacion)) } }));
+    if (cambios.length) await actualizar(TABLAS.reservas, cambios);
+    return { actualizadas: cambios.length };
   } catch (e) {
     return { error: e instanceof Error ? e.message : String(e) };
   }

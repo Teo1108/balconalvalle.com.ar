@@ -19,6 +19,7 @@ import {
   Users,
   Tag,
   Upload,
+  Coins,
   Wallet,
   X,
   type LucideIcon,
@@ -47,7 +48,14 @@ const GRUPOS: Array<{ id: string; label: string; items: Item[] }> = [
       { id: 'recibos', descripcion: 'Reservas para cobrar y recibos emitidos', icono: Receipt },
       { id: 'gastos', descripcion: 'Gastos por categoría y ganancia real', icono: Wallet },
       { id: 'precios', descripcion: 'Precio por noche y meses de cada temporada', icono: Tag },
+    ],
+  },
+  {
+    id: 'tools',
+    label: 'Tools',
+    items: [
       { id: 'booking', descripcion: 'Subir el CSV mensual de Booking', icono: Upload },
+      { id: 'convertir', descripcion: 'Pasar a pesos las reservas cobradas en dólares', icono: Coins },
     ],
   },
   {
