@@ -1,5 +1,7 @@
 // Calendario de disponibilidad dentro de /admin: el mismo que la web pública
-// (calendarios en vivo) más el huésped de cada noche, tomado de las reservas.
+// (calendarios en vivo) más las reservas guardadas en Airtable, con el huésped de
+// cada noche. Así se ven también las de Booking que ya pasaron (Booking las borra
+// de su iCal) y el calendario coincide con Facturación y Ocupación.
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { getMonthAvailability, monthDays, type CabinMonth } from '@/lib/disponibilidad';
@@ -22,7 +24,8 @@ function huespedPorNoche(reservas: FilaReserva[], cabana: string): Map<string, s
 
 function Cabana({ cabin, dias, hoy, quien }: { cabin: CabinMonth; dias: string[]; hoy: string; quien: Map<string, string> }) {
   const primerDia = (new Date(`${dias[0]}T00:00:00Z`).getUTCDay() + 6) % 7;
-  const ocupadas = new Set(cabin.busyNights ?? []);
+  const enVivo = new Set(cabin.busyNights ?? []);
+  const ocupadas = new Set(dias.filter((d) => enVivo.has(d) || quien.has(d)));
   const libres = dias.filter((d) => d >= hoy && !ocupadas.has(d)).length;
   return (
     <section className="rounded-2xl bg-white p-4 shadow">
@@ -43,15 +46,16 @@ function Cabana({ cabin, dias, hoy, quien }: { cabin: CabinMonth; dias: string[]
             const pasado = dia < hoy;
             const ocupado = ocupadas.has(dia);
             const nombre = quien.get(dia);
+            const soloRegistro = ocupado && !enVivo.has(dia); // está en Airtable pero no en el calendario
             const estilo = ocupado
-              ? `bg-valle-brown/85 text-white ${pasado ? 'opacity-50' : ''}`
+              ? `${soloRegistro ? 'bg-sky-700/85' : 'bg-valle-brown/85'} text-white ${pasado ? 'opacity-50' : ''}`
               : pasado
                 ? 'text-valle-dark/25'
                 : 'bg-emerald-50 text-emerald-900 ring-1 ring-inset ring-emerald-200';
             return (
               <div
                 key={dia}
-                title={ocupado ? `${n}: ${nombre ?? 'ocupado'}` : `${n}: libre`}
+                title={ocupado ? `${n}: ${nombre ?? 'ocupado'}${soloRegistro ? ' (guardada en Airtable, ya no está en el calendario)' : ''}` : `${n}: libre`}
                 className={`flex aspect-square flex-col items-center justify-center rounded-lg text-sm font-medium ${estilo}`}
               >
                 {n}
@@ -95,6 +99,7 @@ export default async function CalendarioAdmin({
       <div className="flex flex-wrap justify-center gap-5 text-sm text-valle-dark/80">
         <span className="flex items-center gap-2"><span className="h-4 w-4 rounded bg-emerald-50 ring-1 ring-inset ring-emerald-200" /> Libre</span>
         <span className="flex items-center gap-2"><span className="h-4 w-4 rounded bg-valle-brown/85" /> Ocupado (pasá el mouse para ver quién)</span>
+        <span className="flex items-center gap-2"><span className="h-4 w-4 rounded bg-sky-700/85" /> Ocupado según Airtable, ya no está en el calendario (ej. Booking pasadas)</span>
       </div>
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
         {cabanas.map((c) => (

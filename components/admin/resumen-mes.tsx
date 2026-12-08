@@ -25,6 +25,7 @@ function Calendario({
   ocupadas,
   libres,
   enVivo,
+  diasVivo,
 }: {
   cabana: CabinId;
   s: ResumenMes;
@@ -32,6 +33,7 @@ function Calendario({
   ocupadas: Set<string>;
   libres: number;
   enVivo: boolean;
+  diasVivo: Set<string>;
 }) {
   const dias = fechasEntre(s.desde, s.hasta);
   const vacios = (new Date(`${s.desde}T00:00:00Z`).getUTCDay() + 6) % 7;
@@ -54,9 +56,11 @@ function Calendario({
         {dias.map((dia) => {
           const quien = ocupadas.has(dia) ? (noches[dia] ?? 'Ocupado') : undefined;
           const pagada = Boolean(quien) && pagadas.has(dia);
+          const soloRegistro = Boolean(quien) && enVivo && !diasVivo.has(dia); // en Airtable, ya no en el calendario
           const pasado = dia < hoy;
+          const color = pagada ? 'bg-emerald-500 text-white' : soloRegistro ? 'bg-sky-200 text-sky-900' : 'bg-valle-sand text-valle-dark';
           const estilo = quien
-            ? `${pagada ? 'bg-emerald-500 text-white' : 'bg-valle-sand text-valle-dark'} font-semibold ${pasado ? 'opacity-50' : ''}`
+            ? `${color} font-semibold ${pasado ? 'opacity-50' : ''}`
             : pasado
               ? 'text-valle-dark/25'
               : 'text-valle-dark/80';
@@ -64,7 +68,7 @@ function Calendario({
           return (
             <div
               key={dia}
-              title={quien ? `${Number(dia.slice(8))}: ${quien}${pagada ? ' (pagada)' : ''}` : `${Number(dia.slice(8))}: libre`}
+              title={quien ? `${Number(dia.slice(8))}: ${quien}${pagada ? ' (pagada)' : ''}${soloRegistro ? ' (guardada en Airtable, ya no está en el calendario)' : ''}` : `${Number(dia.slice(8))}: libre`}
               className={`flex aspect-square items-center justify-center rounded-md ${estilo} ${esHoy}`}
             >
               {Number(dia.slice(8))}
@@ -179,8 +183,9 @@ function PorCobrar({ s, tab, marcarPagada, modificar }: { s: ResumenMes; tab: st
   );
 }
 
-// `vivo`: días ocupados leídos en vivo de los calendarios (como /calendario).
-// Si una cabaña no se pudo leer, se usa lo guardado en Airtable.
+// `vivo`: días ocupados leídos en vivo de los calendarios (como /calendario), más
+// las reservas guardadas en Airtable (ej. Booking pasadas, que Booking borra de su iCal).
+// Si una cabaña no se pudo leer, se usa solo lo guardado en Airtable.
 export default function ResumenMesVista({
   s,
   hoy,
@@ -200,10 +205,11 @@ export default function ResumenMesVista({
   const cal = Object.fromEntries(
     s.cabanas.map((c) => {
       const busy = vivo.find((v) => v.id === c)?.busyNights;
-      const ocupadas = new Set(busy ?? Object.keys(s.noches[c]));
-      return [c, { ocupadas, enVivo: Boolean(busy), libres: libresRestantes(s.desde, s.hasta, hoy, ocupadas, c) }];
+      const diasVivo = new Set(busy ?? []);
+      const ocupadas = new Set(fechasEntre(s.desde, s.hasta).filter((d) => diasVivo.has(d) || d in s.noches[c]));
+      return [c, { ocupadas, diasVivo, enVivo: Boolean(busy), libres: libresRestantes(s.desde, s.hasta, hoy, ocupadas, c) }];
     }),
-  ) as Partial<Record<CabinId, { ocupadas: Set<string>; enVivo: boolean; libres: number }>>;
+  ) as Partial<Record<CabinId, { ocupadas: Set<string>; diasVivo: Set<string>; enVivo: boolean; libres: number }>>;
   const libresTotal = s.cabanas.reduce((t, c) => t + (cal[c]?.libres ?? 0), 0);
   const nombreMes = `${MESES[Number(s.mes.slice(5)) - 1]} ${s.mes.slice(0, 4)}`;
   const url = (m: string) => `/admin?tab=${tab}&mes=${m}`;
