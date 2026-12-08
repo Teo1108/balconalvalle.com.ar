@@ -129,8 +129,9 @@ export function armarReporte(p: {
   // Reserva marcada como pagada: lo que falta para el total (precio guardado
   // menos la seña de los recibos) se cuenta cobrado el día del check-in.
   const pagadas = new Set<string>();
-  for (const r of reservas.filter((x) => x.pagada && !enDolares(x))) {
-    pagadas.add(r.uid);
+  for (const r of reservas.filter((x) => x.pagada)) {
+    pagadas.add(r.uid); // pagada: sus recibos no dejan saldo (también las de dólares)
+    if (enDolares(r)) continue; // su total va en Cobrado US$
     const sena = p.recibos.filter((x) => x.reservaUid === r.uid).reduce((s, x) => s + x.recibido, 0);
     const resto = r.precio - sena;
     if (resto > 0 && enRango(r.checkIn)) balde(r.checkIn).cobrado += resto;

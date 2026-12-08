@@ -38,6 +38,11 @@ describe('armarReporte', () => {
     expect(r.totales).toMatchObject({ cobradoUsd: 420, saldoPendienteUsd: 90, cobrado: 0 });
   });
 
+  it('una reserva en dólares pagada no deja saldo pendiente en pesos por su seña', () => {
+    const r = armarReporte({ ...base, reservas: [reserva({ montoUsd: 300, pagada: true })], recibos: [recibo()], hoy: '2027-03-20' });
+    expect(r.totales.saldoPendiente).toBe(0);
+  });
+
   it('Monto (ARS) en 0 no cuenta como cargado: manda el USD', () => {
     const r = armarReporte({ ...base, reservas: [reserva({ montoUsd: 300, montoArs: 0, precio: 0 })], hoy: '2027-03-11' });
     expect(r.totales).toMatchObject({ realizado: 0, realizadoUsd: 100, aproxUsd: 200 });
