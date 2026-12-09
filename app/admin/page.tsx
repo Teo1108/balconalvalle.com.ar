@@ -604,7 +604,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
           </label>
           <label className="text-sm">
             Monto
-            <input name="monto" type="number" min="1" required className="mt-1 block w-32 rounded-lg border px-2 py-1" />
+            <input name="monto" type="text" inputMode="numeric" pattern="[1-9][0-9]*" title="Solo números, sin puntos ni comas. Ej: 30000" autoComplete="off" required className="mt-1 block w-32 rounded-lg border px-2 py-1" />
           </label>
           <button className="rounded-full bg-valle-brown px-5 py-2 font-semibold text-valle-cream">Agregar gasto</button>
         </form>
@@ -681,7 +681,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                   <td>
                     <form action={emitirRecibo} className="flex flex-wrap gap-2">
                       <input type="hidden" name="reservaUid" value={r.uid} />
-                      <input name="recibido" type="number" min="1" required placeholder="Monto" className="w-28 rounded-lg border px-2 py-1" />
+                      <input name="recibido" type="text" inputMode="numeric" pattern="[1-9][0-9]*" title="Solo números, sin puntos ni comas. Ej: 30000" autoComplete="off" required placeholder="Monto" className="w-28 rounded-lg border px-2 py-1" />
                       <input name="fecha" type="date" required defaultValue={hoy} className="rounded-lg border px-2 py-1" />
                       <button className="rounded-full bg-valle-dark px-3 py-1 text-valle-cream">Seña</button>
                     </form>

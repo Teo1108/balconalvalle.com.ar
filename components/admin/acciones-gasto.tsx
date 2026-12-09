@@ -60,7 +60,7 @@ export default function AccionesGasto({
           </label>
           <label className="block">
             Monto
-            <input name="monto" type="number" min="1" required defaultValue={g.monto} className={campo} />
+            <input name="monto" type="text" inputMode="numeric" pattern="[1-9][0-9]*" title="Solo números, sin puntos ni comas. Ej: 30000" autoComplete="off" required defaultValue={g.monto} className={campo} />
           </label>
           <button className="w-full rounded-full bg-valle-brown py-1.5 font-semibold text-valle-cream">Guardar</button>
         </form>

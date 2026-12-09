@@ -32,24 +32,24 @@ export default function EditarReserva({
         <input type="hidden" name="volver" value={volver} />
         <label className="block">
           Personas
-          <input name="personas" type="number" min="0" defaultValue={r.personas ?? ''} className={campo} />
+          <input name="personas" type="text" inputMode="numeric" pattern="[0-9]+" title="Solo números, sin puntos ni comas. Ej: 30000" autoComplete="off" defaultValue={r.personas ?? ''} className={campo} />
         </label>
         <label className="block">
           Total (ARS)
-          <input name="totalArs" type="number" min="0" defaultValue={r.montoArs ?? ''} placeholder={String(r.precio)} className={campo} />
+          <input name="totalArs" type="text" inputMode="numeric" pattern="[0-9]+" title="Solo números, sin puntos ni comas. Ej: 30000" autoComplete="off" defaultValue={r.montoArs ?? ''} placeholder={String(r.precio)} className={campo} />
           <span className="text-[11px] text-valle-dark/60">Vacío: usa el precio de la nota o la tarifa.</span>
         </label>
         <label className="block">
           Total (USD)
-          <input name="totalUsd" type="number" min="0" step="0.01" defaultValue={r.montoUsd ?? ''} className={campo} />
+          <input name="totalUsd" type="text" inputMode="decimal" pattern="[0-9]+([.,][0-9]{1,2})?" title="Ej: 296.80 (sin punto de miles)" autoComplete="off" defaultValue={r.montoUsd ?? ''} className={campo} />
         </label>
         <label className="block">
           Seña (ARS)
-          <input name="sena" type="number" min="0" defaultValue={sena || ''} className={campo} />
+          <input name="sena" type="text" inputMode="numeric" pattern="[0-9]+" title="Solo números, sin puntos ni comas. Ej: 30000" autoComplete="off" defaultValue={sena || ''} className={campo} />
         </label>
         <label className="block">
           Recibido total (ARS)
-          <input name="recibido" type="number" min="0" defaultValue={recibido || ''} className={campo} />
+          <input name="recibido" type="text" inputMode="numeric" pattern="[0-9]+" title="Solo números, sin puntos ni comas. Ej: 30000" autoComplete="off" defaultValue={recibido || ''} className={campo} />
           <span className="text-[11px] text-valle-dark/60">Todo lo cobrado, seña incluida. Si sube, se crea un recibo por la diferencia.</span>
         </label>
         <label className="block">

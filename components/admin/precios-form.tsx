@@ -32,9 +32,10 @@ export default function PreciosForm({
                 $
                 <input
                   name={`precio-${t}`}
-                  type="number"
-                  min={1}
-                  step={1}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[1-9][0-9]*"
+                  title="Solo números, sin puntos ni comas. Ej: 79900"
                   required
                   defaultValue={de(t)?.precioNoche ?? ''}
                   className="block w-full rounded-lg border px-2 py-1"
