@@ -27,13 +27,22 @@ import {
 
 export type PestanaAdmin = { id: string; label: string; href: string };
 
-// Botón de "Actualizar reservas": gira mientras sincroniza.
-function BotonSync({ clase, tamano }: { clase: string; tamano: number }) {
+// "Actualizar reservas" como ítem del menú Tools (va dentro de un <form action={sincronizar}>).
+function ItemSync() {
   const { pending } = useFormStatus();
   return (
-    <button disabled={pending} className={`${clase} disabled:opacity-70`} title="Copiar ahora las reservas de los calendarios a Airtable">
-      <RefreshCw size={tamano} className={pending ? 'animate-spin' : ''} />
-      {pending ? 'Actualizando…' : 'Actualizar reservas'}
+    <button
+      disabled={pending}
+      title="Copiar ahora las reservas de los calendarios a Airtable"
+      className="group flex w-full items-start gap-3 rounded-xl p-3 text-left transition-colors hover:bg-valle-cream/[0.06] disabled:opacity-70"
+    >
+      <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-valle-dark text-valle-sand shadow-[inset_0_2px_4px_rgba(0,0,0,0.45),inset_0_-1px_0_rgba(250,246,240,0.06)]">
+        <RefreshCw size={18} className={pending ? 'animate-spin' : ''} />
+      </span>
+      <span>
+        <span className="block font-semibold text-valle-cream group-hover:text-valle-sand">{pending ? 'Actualizando…' : 'Actualizar reservas'}</span>
+        <span className="block text-sm text-valle-cream/60">Copiar ahora las reservas de los calendarios a Airtable</span>
+      </span>
     </button>
   );
 }
@@ -47,7 +56,6 @@ const GRUPOS: Array<{ id: string; label: string; items: Item[] }> = [
       { id: 'facturacion', descripcion: 'Realizado, aprox. y cobrado; año contra año', icono: BarChart3 },
       { id: 'recibos', descripcion: 'Reservas para cobrar y recibos emitidos', icono: Receipt },
       { id: 'gastos', descripcion: 'Gastos por categoría y ganancia real', icono: Wallet },
-      { id: 'precios', descripcion: 'Precio por noche y meses de cada temporada', icono: Tag },
     ],
   },
   {
@@ -56,6 +64,7 @@ const GRUPOS: Array<{ id: string; label: string; items: Item[] }> = [
     items: [
       { id: 'booking', descripcion: 'Subir el CSV mensual de Booking', icono: Upload },
       { id: 'convertir', descripcion: 'Pasar a pesos las reservas cobradas en dólares', icono: Coins },
+      { id: 'precios', descripcion: 'Precio por noche y meses de cada temporada', icono: Tag },
     ],
   },
   {
@@ -205,13 +214,6 @@ export default function AdminNavbar({
         </div>
 
         <div className="flex items-center gap-2">
-          <form action={sincronizar} className="hidden md:block">
-            <input type="hidden" name="volver" value={volver} />
-            <BotonSync
-              tamano={15}
-              clase={`flex items-center gap-1.5 rounded-xl bg-black/20 px-3 py-2 text-sm font-medium text-valle-cream/85 hover:text-valle-cream ${SOMBRA_CANAL}`}
-            />
-          </form>
           <form action={salir} className="hidden md:block">
             <button
               className={`flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-[#9a3a29] to-valle-brown px-4 py-2 text-sm font-semibold text-valle-cream transition-transform active:translate-y-px ${SOMBRA_BOTON}`}
@@ -256,6 +258,12 @@ export default function AdminNavbar({
                   {grupo.items.map((i) => (
                     <ItemLink key={i.id} item={i} onClick={() => setAbierto(null)} />
                   ))}
+                  {grupo.id === 'tools' && (
+                    <form action={sincronizar}>
+                      <input type="hidden" name="volver" value={volver} />
+                      <ItemSync />
+                    </form>
+                  )}
                 </motion.div>
               </AnimatePresence>
             </motion.div>
@@ -302,19 +310,18 @@ export default function AdminNavbar({
                           {g.items.map((i) => (
                             <ItemLink key={i.id} item={i} onClick={() => setMovil(false)} />
                           ))}
+                          {g.id === 'tools' && (
+                            <form action={sincronizar}>
+                              <input type="hidden" name="volver" value={volver} />
+                              <ItemSync />
+                            </form>
+                          )}
                         </div>
                       </motion.div>
                     )}
                   </AnimatePresence>
                 </div>
               ))}
-              <form action={sincronizar}>
-                <input type="hidden" name="volver" value={volver} />
-                <BotonSync
-                  tamano={16}
-                  clase={`mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-black/15 px-4 py-3 font-semibold text-valle-cream ${SOMBRA_CANAL}`}
-                />
-              </form>
               <form action={salir}>
                 <button className={`mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#9a3a29] to-valle-brown px-4 py-3 font-semibold text-valle-cream ${SOMBRA_BOTON}`}>
                   <LogOut size={16} /> Salir

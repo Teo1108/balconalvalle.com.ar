@@ -43,7 +43,7 @@ const PESTANAS = [
   ['huespedes', 'Huéspedes'],
   ['gastos', 'Gastos'],
   ['recibos', 'Recibos'],
-  ['precios', 'Precios'],
+  ['precios', 'Precios temporada'],
   ['booking', 'Importar Booking'],
   ['convertir', 'Pasar USD a pesos'],
 ] as const;
