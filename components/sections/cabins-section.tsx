@@ -1,6 +1,7 @@
 import type { ElementType } from 'react';
 import Image from 'next/image';
-import { Users, Bed, Wifi, Flame, MessageCircle, Check, Construction } from 'lucide-react';
+import Link from 'next/link';
+import { Users, Bed, Wifi, Flame, MessageCircle, Check, Construction, Play } from 'lucide-react';
 import { whatsappUrl } from '@/lib/config';
 
 type Cabin = {
@@ -14,6 +15,7 @@ type Cabin = {
   sofaBeds?: number;
   amenities: string[];
   underConstruction?: boolean;
+  recorrido?: string;
 };
 
 export const CABINS: Cabin[] = [
@@ -26,6 +28,7 @@ export const CABINS: Cabin[] = [
     poster:
       'https://res.cloudinary.com/davjgtfy0/image/upload/f_auto,q_auto/v1790522232/cab1-principal.jpg',
     alt: 'Cabaña 1 en Valle Grande, San Rafael - vista exterior',
+    recorrido: '/recorrido/cabana-1',
     capacity: 3,
     beds: 3,
     amenities: ['Wi-Fi', 'Aire frio/calor', 'Cocina equipada', 'Parrilla', 'Ropa de cama y toallas', 'Cochera', 'Terraza', 'Vista a la montaña'],
@@ -39,6 +42,7 @@ export const CABINS: Cabin[] = [
     poster:
       'https://res.cloudinary.com/davjgtfy0/image/upload/f_auto,q_auto/v1790522482/Gemini_Generated_Image_tm0wp9tm0wp9tm0w_yw5pec.jpg',
     alt: 'Cabaña 2 en Valle Grande, San Rafael - vista exterior',
+    recorrido: '/recorrido/cabana-2',
     capacity: 4,
     beds: 4,
     amenities: ['Wi-Fi', 'Aire frio/calor', 'Cocina equipada', 'Parrilla', 'Ropa de cama y toallas', 'Cochera', 'Terraza', 'Vista a la montaña'],
@@ -136,6 +140,15 @@ export default function CabinsSection() {
                     );
                   })}
                 </ul>
+                {cabin.recorrido && (
+                  <Link
+                    href={cabin.recorrido}
+                    className="mb-3 flex items-center justify-center gap-2 rounded-xl border-2 border-valle-brown py-3 font-semibold text-valle-brown transition-colors hover:bg-valle-brown hover:text-white"
+                  >
+                    <Play size={18} />
+                    Ver recorrido
+                  </Link>
+                )}
                 <a
                   href={whatsappUrl(
                     `Hola, quiero consultar disponibilidad para ${cabin.name}`
