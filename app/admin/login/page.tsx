@@ -1,6 +1,7 @@
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { claveCorrecta, COOKIE_SESION, crearSesion, DURACION_SESION_S } from '@/lib/admin-auth';
+import { COOKIE_CHAT } from '@/lib/aviso-ellie';
 
 async function ingresar(form: FormData) {
   'use server';
@@ -18,7 +19,7 @@ async function ingresar(form: FormData) {
   };
   cookies().set(COOKIE_SESION, token, { ...opciones, path: '/admin' });
   // Copia para el chat de Ellie: así las pruebas del dueño no mandan aviso.
-  cookies().set({ name: COOKIE_SESION, value: token, ...opciones, path: '/api/chat' });
+  cookies().set(COOKIE_CHAT, token, { ...opciones, path: '/api/chat' });
   redirect('/admin');
 }
 

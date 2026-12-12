@@ -4,6 +4,10 @@
 
 export const CLAVE_PRUEBA = '#prueba';
 
+// Copia de la sesión del admin que solo viaja a /api/chat. Tiene otro nombre
+// porque Next guarda una sola cookie por nombre: con el mismo, pisaba la del admin.
+export const COOKIE_CHAT = 'admin_chat';
+
 // Saca la clave del principio del mensaje (sin importar mayúsculas).
 export function quitarClave(input: string): { texto: string; esPrueba: boolean } {
   const t = input.trimStart();
