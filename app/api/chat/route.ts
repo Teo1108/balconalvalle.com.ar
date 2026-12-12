@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { VAPI_PUBLIC_KEY, VAPI_ASSISTANT_ID } from '@/lib/vapi-config';
 import { getClientIp, mintVapiToken, SITE_ORIGIN } from '@/lib/vapi-server';
 import { rateLimit } from '@/lib/rate-limit';
+import { COOKIE_SESION, sesionValida } from '@/lib/admin-auth';
+import { avisarTelegram, debeAvisar, quitarClave, textoAviso } from '@/lib/aviso-ellie';
 
 // El chat de texto pasa por acá (y no directo del navegador a Vapi) para poder
 // limitar los mensajes por IP: nadie puede saltear el límite llamando a Vapi.
@@ -28,9 +30,16 @@ export async function POST(req: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'invalid body' }, { status: 400 });
   }
-  const input = typeof body.input === 'string' ? body.input.trim().slice(0, MAX_INPUT_CHARS) : '';
+  const crudo = typeof body.input === 'string' ? body.input.trim().slice(0, MAX_INPUT_CHARS) : '';
+  const { texto: input, esPrueba } = quitarClave(crudo);
   if (!input) return NextResponse.json({ error: 'empty input' }, { status: 400, headers: { 'X-RateLimit-Store': limit.store } });
   const sessionId = typeof body.sessionId === 'string' ? body.sessionId : undefined;
+
+  // Primer mensaje de la conversación: aviso por Telegram (salvo pruebas del dueño).
+  const esDueno = await sesionValida(req.cookies.get(COOKIE_SESION)?.value);
+  if (debeAvisar({ primerMensaje: !sessionId, esPrueba, esDueno })) {
+    await avisarTelegram(textoAviso(input));
+  }
 
   const token = (await mintVapiToken()) ?? VAPI_PUBLIC_KEY;
   try {

@@ -9,13 +9,16 @@ async function ingresar(form: FormData) {
     await new Promise((r) => setTimeout(r, 1500));
     redirect('/admin/login?error=1');
   }
-  cookies().set(COOKIE_SESION, await crearSesion(), {
+  const token = await crearSesion();
+  const opciones = {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
-    path: '/admin',
+    sameSite: 'lax' as const,
     maxAge: DURACION_SESION_S,
-  });
+  };
+  cookies().set(COOKIE_SESION, token, { ...opciones, path: '/admin' });
+  // Copia para el chat de Ellie: así las pruebas del dueño no mandan aviso.
+  cookies().set({ name: COOKIE_SESION, value: token, ...opciones, path: '/api/chat' });
   redirect('/admin');
 }
 
