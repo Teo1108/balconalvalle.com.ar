@@ -2,12 +2,47 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { ArrowLeft } from 'lucide-react';
-import SecuenciaScroll from '@/components/secuencia-scroll';
+import SecuenciaScroll, { type Sector } from '@/components/secuencia-scroll';
 
-// Cada cabaña con recorrido: sus cuadros están en `${carpeta}/lg` y `${carpeta}/sm`.
-const RECORRIDOS: Record<string, { titulo: string; carpeta: string; cuadros: number }> = {
-  'cabana-1': { titulo: 'Cabaña 1', carpeta: '/images/cabania1/secuencia', cuadros: 51 },
-  'cabana-2': { titulo: 'Cabaña 2', carpeta: '/images/cabania2/secuencia', cuadros: 54 },
+type Tramo = {
+  titulo: string;
+  /** Carpetas encadenadas en un mismo recuadro; cada una con `lg/` y `sm/`. */
+  partes: { carpeta: string; cuadros: number }[];
+  proporcion?: number;
+  encabezado?: boolean;
+  /** `desde` cuenta cuadros sobre todas las partes juntas. */
+  sectores?: Sector[];
+};
+
+// Cada cabaña con recorrido, en tramos que se ven uno debajo del otro.
+const RECORRIDOS: Record<string, { titulo: string; tramos: Tramo[] }> = {
+  'cabana-1': {
+    titulo: 'Cabaña 1',
+    tramos: [{ titulo: 'Cabaña 1', partes: [{ carpeta: '/images/cabania1/secuencia', cuadros: 51 }] }],
+  },
+  'cabana-2': {
+    titulo: 'Cabaña 2',
+    tramos: [
+      {
+        // Exterior (54 cuadros) y después el interior (6 videos de 53 cuadros).
+        titulo: 'Cabaña 2',
+        partes: [
+          { carpeta: '/images/cabania2/secuencia', cuadros: 54 },
+          { carpeta: '/images/cabania2/interior3', cuadros: 318 },
+        ],
+        proporcion: 832 / 480,
+        sectores: [
+          { nombre: 'Recorrido exterior', desde: 1 },
+          { nombre: 'Puerta de entrada', desde: 55 },
+          { nombre: 'Living comedor', desde: 108 },
+          { nombre: 'Cocina', desde: 161 },
+          { nombre: 'Comedor', desde: 214 },
+          { nombre: 'Cama rebatible', desde: 267 },
+          { nombre: 'Sofá', desde: 320 },
+        ],
+      },
+    ],
+  },
 };
 
 export const dynamicParams = false;
@@ -31,7 +66,9 @@ export default function RecorridoPage({ params }: { params: { cabana: string } }
   if (!r) notFound();
   return (
     <main className="bg-valle-cream text-valle-dark">
-      <SecuenciaScroll carpeta={r.carpeta} cuadros={r.cuadros} titulo={r.titulo} />
+      {r.tramos.map((t) => (
+        <SecuenciaScroll key={t.titulo} {...t} />
+      ))}
       <Link
         href="/#cabanas"
         className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-valle-brown px-5 py-3 font-semibold text-white shadow-lg transition-colors hover:bg-valle-dark"

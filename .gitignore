@@ -35,12 +35,14 @@ yarn-error.log*
 /public/images/*
 # excepciones: logo y secuencias de /recorrido/[cabana] (se sirven desde Vercel)
 !/public/images/BalconAlVallewb.jpg
+!/public/images/pileta.webp
 !/public/images/cabania1/
 /public/images/cabania1/*
 !/public/images/cabania1/secuencia/
 !/public/images/cabania2/
 /public/images/cabania2/*
 !/public/images/cabania2/secuencia/
+!/public/images/cabania2/interior3/
 
 # vercel
 .vercel

@@ -1,7 +1,7 @@
 import type { ElementType } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { Users, Bed, Wifi, Flame, MessageCircle, Check, Construction, Play } from 'lucide-react';
+import { Users, Bed, Wifi, Flame, MessageCircle, Check, Construction, Play, Ruler, Waves } from 'lucide-react';
 import { whatsappUrl } from '@/lib/config';
 
 type Cabin = {
@@ -163,6 +163,32 @@ export default function CabinsSection() {
               </div>
             </div>
           ))}
+        </div>
+
+        {/* Pileta: tarjeta ancha debajo de las cabañas, compartida por todas. */}
+        <div className="mt-8 grid overflow-hidden rounded-2xl border border-valle-sand/30 shadow-lg md:grid-cols-2">
+          <div className="relative h-72 md:h-auto md:min-h-[26rem]">
+            <Image
+              src="/images/pileta.webp"
+              alt="Pileta de Balcón al Valle en Valle Grande, San Rafael"
+              fill
+              sizes="(min-width: 768px) 50vw, 100vw"
+              className="object-cover"
+            />
+          </div>
+          <div className="flex flex-col justify-center bg-valle-cream p-6 md:p-10">
+            <h3 className="mb-4 text-2xl font-bold text-valle-dark">Pileta</h3>
+            <ul className="space-y-2 text-valle-dark/70">
+              <li className="flex items-center gap-2">
+                <Ruler size={16} className="shrink-0 text-valle-brown" />
+                3,5 × 6 metros
+              </li>
+              <li className="flex items-center gap-2">
+                <Waves size={16} className="shrink-0 text-valle-brown" />
+                Para los huéspedes de todas las cabañas
+              </li>
+            </ul>
+          </div>
         </div>
       </div>
     </section>
