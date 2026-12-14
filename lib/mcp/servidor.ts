@@ -146,7 +146,7 @@ const HERRAMIENTAS: Herramienta[] = [
     name: 'origen',
     title: 'Origen de las reservas',
     description:
-      'De dónde vienen las reservas del período: Booking, Ellie (recepcionista virtual), Despegar o directo, con reservas, noches y facturado aprox. de cada canal; anticipación promedio por temporada; y pre-reservas pagadas o vencidas sin pagar.',
+      'De dónde vienen las noches del período (las estadías que cruzan el período cuentan solo las noches de adentro): Booking, Ellie (recepcionista virtual), Despegar o directo, con reservas, noches y facturado aprox. de cada canal; anticipación promedio por temporada; y pre-reservas pagadas o vencidas sin pagar.',
     inputSchema: { type: 'object', properties: PROP_FECHAS },
     ejecutar: (args, d) => {
       const { desde, hasta, cabana } = fechasYCabana(args, d.hoy);

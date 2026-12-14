@@ -12,7 +12,7 @@ import { ejecutarSync, filaDesdeAirtable, guardarTarifas, leerReservas } from '@
 import { tarifasDelFormulario } from '@/lib/facturacion/tarifas';
 import { candidatasUsd, cotizacionValida, pesosDeUsd } from '@/lib/facturacion/convertir-usd';
 import { cotizacionDelDia, indicePorFecha, leerSerieDolarOficial, type CotizacionUsada } from '@/lib/facturacion/dolar-historico';
-import { CATEGORIAS_GASTO } from '@/lib/facturacion/analisis';
+import { CATEGORIAS_GASTO, nombreVisible } from '@/lib/facturacion/analisis';
 import { borrarGasto, editarGasto, guardarGasto } from '@/lib/facturacion/datos-analisis';
 import type { FilaGasto } from '@/lib/facturacion/analisis';
 import type { FilaReserva } from '@/lib/facturacion/sync';
@@ -39,7 +39,7 @@ export async function emitirRecibo(form: FormData) {
     {
       'Número': numero,
       Fecha: fecha,
-      'Huésped': reserva.huesped || 'Huésped de Booking',
+      'Huésped': nombreVisible(reserva.huesped) || 'Huésped de Booking',
       'Cabaña': reserva.cabana,
       'Check-in': reserva.checkIn,
       'Check-out': reserva.checkOut,
@@ -133,7 +133,7 @@ export async function marcarPagada(form: FormData) {
       {
         'Número': siguienteNumero(recibos.map((r) => r.numero)),
         Fecha: todayAR(),
-        'Huésped': reserva.huesped || `Huésped de ${reserva.origen}`,
+        'Huésped': nombreVisible(reserva.huesped) || `Huésped de ${reserva.origen}`,
         'Cabaña': reserva.cabana,
         'Check-in': reserva.checkIn,
         'Check-out': reserva.checkOut,
@@ -143,6 +143,19 @@ export async function marcarPagada(form: FormData) {
       },
     ]);
   }
+  await actualizar(TABLAS.reservas, [{ id, fields: { Pagada: true } }]);
+  redirect(volver);
+}
+
+// Marca como saldada una estadía ya terminada, sin crear recibo (para las viejas que
+// se cobraron y no se registraron). Usa la misma casilla "Pagada".
+export async function marcarSaldada(form: FormData) {
+  await exigirSesion();
+  const id = String(form.get('id') ?? '');
+  const pedido = String(form.get('volver') ?? '');
+  const volver = pedido.startsWith('/admin?tab=recibos') ? pedido : '/admin?tab=recibos';
+  const reserva = ID_AIRTABLE.test(id) ? (await leerReservas()).find((r) => r.id === id) : undefined;
+  if (!reserva || reserva.estado === 'Cancelada' || reserva.checkOut > todayAR()) redirect(`${volver}&error=pagada`);
   await actualizar(TABLAS.reservas, [{ id, fields: { Pagada: true } }]);
   redirect(volver);
 }
@@ -183,7 +196,7 @@ export async function modificarReserva(form: FormData) {
   const reciboNuevo = (reserva: FilaReserva, monto: number, numero: string) => ({
     'Número': numero,
     Fecha: todayAR(),
-    'Huésped': reserva.huesped || `Huésped de ${reserva.origen}`,
+    'Huésped': nombreVisible(reserva.huesped) || `Huésped de ${reserva.origen}`,
     'Cabaña': reserva.cabana,
     'Check-in': reserva.checkIn,
     'Check-out': reserva.checkOut,
@@ -250,6 +263,7 @@ export async function guardarPrecios(form: FormData) {
 
 export async function salir() {
   cookies().delete({ name: COOKIE_SESION, path: '/admin' });
+  cookies().delete({ name: COOKIE_SESION, path: '/api/chat' });
   redirect('/admin/login');
 }
 
@@ -329,7 +343,7 @@ export async function importarCsvBooking(textos: string[], aplicar: boolean): Pr
   }
 }
 
-// --- Tools: pasar dólares a pesos ---
+// --- Herramientas: pasar dólares a pesos ---
 
 // Dólar oficial (venta) del día de cada check-in, o del día hábil anterior.
 export async function dolarHistorico(

@@ -2,6 +2,7 @@
 // código: realizado (noches pasadas), aprox. (noches futuras y pre-reservas)
 // y cobrado (recibos).
 import type { CabinId } from '@/lib/disponibilidad';
+import { saldoPendiente } from './recibos';
 import type { FilaReserva } from './sync';
 import { precioNoche, type Tarifa } from './tarifas';
 
@@ -42,8 +43,12 @@ export const usdCobrado = (r: FilaReserva) => r.pagada === true || (r.origen ===
 // Regla: toda reserva cuenta en pesos con su precio (Monto (ARS), la nota o Tarifas).
 // Solo si no tiene ningún precio en pesos y sí Monto (USD) (ej. Booking importada sin
 // convertir), cuenta aparte en dólares. Un Monto (ARS) en 0 cuenta como no cargado.
-// Para pasarlas a pesos: Tools → Pasar USD a pesos.
+// Para pasarlas a pesos: Herramientas → Pasar USD a pesos.
 export const enDolares = (r: FilaReserva) => (r.montoUsd ?? 0) > 0 && !((r.montoArs ?? 0) > 0) && !(r.precio > 0);
+
+// Suma en las tarjetas US$: las de dólares, también las futuras con precio en pesos
+// estimado con el dólar de hoy (esas suman en los dos grupos: US$ real y pesos estimado).
+export const cuentaEnUsd = (r: FilaReserva) => enDolares(r) || (r.precioEstimado === true && (r.montoUsd ?? 0) > 0);
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 const centavos = (n: number) => Math.round(n * 100) / 100;
@@ -96,16 +101,17 @@ export function armarReporte(p: {
 
   // Reservas: precio guardado al sincronizar (no cambia si después suben las tarifas).
   const reservas = p.reservas.filter((r) => r.estado !== 'Cancelada' && deLaCabana(r));
-  // Las de dólares cuentan solo en USD con el monto real (no el aproximado de Tarifas).
+  // Dólares: en las tarjetas US$ con el monto real. Pesos: el precio en pesos (cargado,
+  // de Tarifas o estimado con el dólar de hoy). Una futura estimada suma en los dos.
   for (const r of reservas) {
-    const usd = enDolares(r);
-    const total = usd ? r.montoUsd! : r.precio;
-    const precio = r.noches > 0 ? total / r.noches : 0;
+    const usd = cuentaEnUsd(r) && r.noches > 0 ? r.montoUsd! / r.noches : 0;
+    const ars = !enDolares(r) && r.noches > 0 ? r.precio / r.noches : 0;
     for (const noche of nochesDe(r.checkIn, r.checkOut)) {
       if (!enRango(noche)) continue;
       const b = balde(noche);
-      const k = noche < p.hoy ? (usd ? 'realizadoUsd' : 'realizado') : usd ? 'aproxUsd' : 'aprox';
-      b[k] += precio;
+      const pasada = noche < p.hoy;
+      if (usd) b[pasada ? 'realizadoUsd' : 'aproxUsd'] += usd;
+      if (ars) b[pasada ? 'realizado' : 'aprox'] += ars;
     }
   }
 
@@ -123,26 +129,25 @@ export function armarReporte(p: {
     }
   }
 
-  // Lo cobrado de una reserva cancelada cuenta como cobrado, pero no deja saldo.
-  const canceladas = new Set(p.reservas.filter((r) => r.estado === 'Cancelada').map((r) => r.uid));
   const recibos = p.recibos.filter(deLaCabana);
   for (const rec of recibos) if (enRango(rec.fecha)) balde(rec.fecha).cobrado += rec.recibido;
 
   // Reserva marcada como pagada: lo que falta para el total (precio guardado
   // menos la seña de los recibos) se cuenta cobrado el día del check-in.
-  const pagadas = new Set<string>();
   for (const r of reservas.filter((x) => x.pagada)) {
-    pagadas.add(r.uid); // pagada: sus recibos no dejan saldo (también las de dólares)
     if (enDolares(r)) continue; // su total va en Cobrado US$
     const sena = p.recibos.filter((x) => x.reservaUid === r.uid).reduce((s, x) => s + x.recibido, 0);
     const resto = r.precio - sena;
     if (resto > 0 && enRango(r.checkIn)) balde(r.checkIn).cobrado += resto;
   }
 
-  // Dólares cobrados: el total de la reserva, el día del check-in. El resto queda como saldo (todas las fechas).
+  // Dólares cobrados: el total de la reserva, el día del check-in. El resto queda como saldo
+  // del período (reservas con check-in dentro del filtro).
   let saldoPendienteUsd = 0;
-  for (const r of reservas.filter(enDolares)) {
-    if (!usdCobrado(r)) saldoPendienteUsd += r.montoUsd!;
+  for (const r of reservas.filter(cuentaEnUsd)) {
+    if (!usdCobrado(r)) {
+      if (enRango(r.checkIn)) saldoPendienteUsd += r.montoUsd!;
+    }
     else if (enRango(r.checkIn)) balde(r.checkIn).cobradoUsd += r.montoUsd!;
   }
 
@@ -156,7 +161,12 @@ export function armarReporte(p: {
     cobradoUsd: centavos(b.cobradoUsd),
   });
   const barras = Array.from(baldes.values()).map(redondear).sort((a, b) => a.clave.localeCompare(b.clave));
-  const sumar = (k: Exclude<keyof Barra, 'clave'>) => centavos(barras.reduce((s, b) => s + b[k], 0));
+  // Se redondea recién al final: sumar barras ya redondeadas cambia el total según la agrupación.
+  const exactas = Array.from(baldes.values());
+  const sumar = (k: Exclude<keyof Barra, 'clave'>) => {
+    const total = exactas.reduce((s, b) => s + b[k], 0);
+    return k.endsWith('Usd') ? centavos(total) : Math.round(total);
+  };
 
   return {
     barras,
@@ -168,20 +178,9 @@ export function armarReporte(p: {
       aproxUsd: sumar('aproxUsd'),
       cobradoUsd: sumar('cobradoUsd'),
       saldoPendienteUsd: centavos(saldoPendienteUsd),
-      saldoPendiente: saldoPendiente(recibos.filter((r) => !canceladas.has(r.reservaUid) && !pagadas.has(r.reservaUid))),
+      // Reservas con check-in dentro del período. Las de dólares van en saldoPendienteUsd;
+      // las pagadas y canceladas no dejan saldo.
+      saldoPendiente: saldoPendiente(reservas.filter((r) => !enDolares(r) && enRango(r.checkIn)), p.recibos, p.hoy),
     },
   };
-}
-
-// Por reserva: total del último recibo menos todo lo recibido (mínimo 0).
-export function saldoPendiente(recibos: FilaRecibo[]): number {
-  const porReserva = new Map<string, FilaRecibo[]>();
-  for (const r of recibos) porReserva.set(r.reservaUid, [...(porReserva.get(r.reservaUid) ?? []), r]);
-  let saldo = 0;
-  porReserva.forEach((lista) => {
-    const ultimo = lista.reduce((a, b) => (b.numero > a.numero ? b : a));
-    const recibido = lista.reduce((s, r) => s + r.recibido, 0);
-    saldo += Math.max(0, ultimo.total - recibido);
-  });
-  return saldo;
 }

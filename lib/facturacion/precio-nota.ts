@@ -18,12 +18,12 @@ export function precioNocheDeNota(nota: string): number | null {
 }
 
 // Reservas con el total real en pesos: Monto (ARS) cargado a mano; si no, el de la
-// nota (precio por noche × noches); si no, queda la tarifa.
+// nota (precio por noche × noches); si no, el del título del evento; si no, la tarifa.
 // Solo para mostrar y calcular: la sincronización sigue guardando la tarifa.
 export function conPrecioDeNota(reservas: FilaReserva[]): FilaReserva[] {
   return reservas.map((r) => {
     if (typeof r.montoArs === 'number') return { ...r, precio: r.montoArs };
-    const porNoche = r.descripcion ? precioNocheDeNota(r.descripcion) : null;
+    const porNoche = precioNocheDeNota(r.descripcion ?? '') ?? precioNocheDeNota(r.huesped);
     return porNoche && r.noches > 0 ? { ...r, precio: porNoche * r.noches } : r;
   });
 }

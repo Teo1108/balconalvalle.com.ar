@@ -119,7 +119,7 @@ describe('armarReporte', () => {
       recibos: [recibo()],
       hoy: '2027-03-01',
     });
-    expect(r.totales).toEqual({ realizado: 0, aprox: 79900, cobrado: 0, saldoPendiente: 0, realizadoUsd: 0, aproxUsd: 0, cobradoUsd: 0, saldoPendienteUsd: 0 });
+    expect(r.totales).toEqual({ realizado: 0, aprox: 79900, cobrado: 0, saldoPendiente: 239700, realizadoUsd: 0, aproxUsd: 0, cobradoUsd: 0, saldoPendienteUsd: 0 });
   });
 
   it('solo cuenta noches dentro del rango', () => {
@@ -159,6 +159,36 @@ describe('arreglos de la revisión', () => {
   it('el saldo pendiente no incluye reservas canceladas', () => {
     const r = armarReporte({ ...base, reservas: [reserva({ estado: 'Cancelada' })], recibos: [recibo()], hoy: '2027-03-01' });
     expect(r.totales.saldoPendiente).toBe(0);
+  });
+});
+
+describe('futuras en dólares con precio estimado', () => {
+  it('suman en US$ con el monto real y en pesos con el estimado', () => {
+    const est = reserva({ precio: 300000, precioEstimado: true, montoUsd: 200, noches: 3 });
+    const r = armarReporte({ ...base, reservas: [est], hoy: '2027-03-01' });
+    expect(r.totales).toMatchObject({ aprox: 300000, aproxUsd: 200, saldoPendiente: 300000, saldoPendienteUsd: 200 });
+  });
+});
+
+describe('redondeo y saldo', () => {
+  it('el total da lo mismo agrupando por día que por mes', () => {
+    const juan = reserva({ checkIn: '2026-12-25', checkOut: '2027-01-05', noches: 11, precio: 958900 });
+    const t = (agrupacion: 'dia' | 'mes') =>
+      armarReporte({ ...base, agrupacion, desde: '2026-12-01', hasta: '2026-12-31', reservas: [juan], hoy: '2026-12-09' }).totales.aprox;
+    expect(t('dia')).toBe(610209);
+    expect(t('mes')).toBe(610209);
+  });
+
+  it('el saldo usa el precio actual de la reserva, no el total viejo del recibo', () => {
+    const r = armarReporte({ ...base, reservas: [reserva({ precio: 200000 })], recibos: [recibo({ recibido: 50000 })], hoy: '2027-03-01' });
+    expect(r.totales.saldoPendiente).toBe(150000);
+  });
+
+  it('el saldo respeta el período: una reserva con check-in en otro mes no suma', () => {
+    const abril = reserva({ uid: 'u2', checkIn: '2027-04-10', checkOut: '2027-04-12', noches: 2, precio: 139800 });
+    const dolares = reserva({ uid: 'u3', checkIn: '2027-04-20', checkOut: '2027-04-22', precio: 0, montoUsd: 150 });
+    const r = armarReporte({ ...base, reservas: [reserva(), abril, dolares], hoy: '2027-03-01' });
+    expect(r.totales).toMatchObject({ saldoPendiente: 239700, saldoPendienteUsd: 0 });
   });
 });
 

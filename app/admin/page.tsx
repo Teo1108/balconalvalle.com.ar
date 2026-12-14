@@ -8,7 +8,7 @@ import GraficoOcupacion from '@/components/admin/grafico-ocupacion';
 import ResumenMesVista from '@/components/admin/resumen-mes';
 import { resumenDelMes } from '@/lib/facturacion/resumen';
 import { datosModernos } from '@/lib/facturacion/resumen-moderno';
-import { comparacionAnual, estadiaPromedio, huecos, nochesLibres, ocupacionPorMes } from '@/lib/facturacion/indicadores';
+import { comparacionAnual, estadiaPromedio, fechasEntre, huecos, nochesLibres, ocupacionPorMes } from '@/lib/facturacion/indicadores';
 import type { CabinId } from '@/lib/disponibilidad';
 import { CABIN_IDS, cabanasAbiertas, getMonthAvailability, NOMBRE_CABANA, todayAR } from '@/lib/disponibilidad';
 import { leerPreReservas, leerRecibos, reservasParaRecibo } from '@/lib/facturacion/recibos';
@@ -20,6 +20,7 @@ import {
   CATEGORIAS_GASTO,
   ganancia,
   huespedesQueVuelven,
+  nombreVisible,
   origenes,
   resumenPreReservas,
 } from '@/lib/facturacion/analisis';
@@ -30,8 +31,12 @@ import PreciosForm from '@/components/admin/precios-form';
 import ImportarBooking from '@/components/admin/importar-booking';
 import ConvertirUsd from '@/components/admin/convertir-usd';
 import BorrarRecibo from '@/components/admin/borrar-recibo';
-import { candidatasUsd } from '@/lib/facturacion/convertir-usd';
-import { convertirUsdAPesos, dolarHistorico, eliminarRecibo, importarCsvBooking, agregarGasto, eliminarGasto, emitirRecibo, guardarPrecios, modificarGasto, marcarPagada, modificarReserva, salir, sincronizarAhora } from './acciones';
+import FormConfirmar from '@/components/admin/form-confirmar';
+import NombreHuesped from '@/components/admin/nombre-huesped';
+import { dolarDeHoy } from '@/lib/facturacion/dolar-historico';
+import { sinDespegar } from '@/lib/facturacion/eventos';
+import { candidatasUsd, conUsdEstimado } from '@/lib/facturacion/convertir-usd';
+import { convertirUsdAPesos, dolarHistorico, eliminarRecibo, importarCsvBooking, agregarGasto, eliminarGasto, emitirRecibo, guardarPrecios, modificarGasto, marcarPagada, marcarSaldada, modificarReserva, salir, sincronizarAhora } from './acciones';
 
 const PESTANAS = [
   ['resumen', 'Resumen'],
@@ -43,11 +48,23 @@ const PESTANAS = [
   ['huespedes', 'Huéspedes'],
   ['gastos', 'Gastos'],
   ['recibos', 'Recibos'],
-  ['precios', 'Precios temporada'],
+  ['precios', 'Precios por temporada'],
   ['booking', 'Importar Booking'],
   ['convertir', 'Pasar USD a pesos'],
 ] as const;
 type Pestana = (typeof PESTANAS)[number][0];
+
+// Filtros que usa cada pestaña. Las que no están no muestran la barra de filtros,
+// y los links del menú solo llevan los filtros que la pestaña de destino usa.
+type Filtro = 'agrupacion' | 'desde' | 'hasta' | 'cabana';
+const FILTROS: Partial<Record<Pestana, readonly Filtro[]>> = {
+  facturacion: ['agrupacion', 'desde', 'hasta', 'cabana'],
+  ocupacion: ['agrupacion', 'desde', 'hasta', 'cabana'],
+  origen: ['desde', 'hasta', 'cabana'],
+  gastos: ['desde', 'hasta', 'cabana'],
+  recibos: ['desde', 'hasta', 'cabana'],
+  huespedes: ['cabana'],
+};
 
 export const dynamic = 'force-dynamic';
 
@@ -101,17 +118,31 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
       ? { year: +mesParam[1], month: +mesParam[2] }
       : { year: +hoy.slice(0, 4), month: +hoy.slice(5, 7) };
 
-  const [reservas, preReservas, recibos, tarifas, registroPreReservas, gastos] = await Promise.all([
+  const [reservasBase, preReservas, recibos, tarifas, registroPreReservas, gastos, dolar] = await Promise.all([
     leerReservas().then(conPrecioDeNota),
     leerPreReservas(),
     leerRecibos(),
     leerTarifas(),
     leerRegistroPreReservas(),
     leerGastos(),
+    dolarDeHoy(hoy),
   ]);
+  // Las futuras en dólares se muestran en pesos con el dólar de hoy (aprox.).
+  const reservas = conUsdEstimado(reservasBase, hoy, dolar);
   const { barras, totales } = armarReporte({ reservas, preReservas, recibos, tarifas, desde, hasta, agrupacion, hoy, cabana });
 
-  const proximas = reservasParaRecibo(reservas, recibos, hoy).filter((r) => !cabana || r.cabana === cabana);
+  const paraCobrar = reservasParaRecibo(reservas, recibos, hoy).filter((r) => !cabana || r.cabana === cabana);
+  const proximas = paraCobrar.filter((r) => r.checkIn <= hasta && r.checkOut > desde);
+  const fueraDelPeriodo = paraCobrar.length - proximas.length;
+  const recibosDelPeriodo = recibos
+    .filter((r) => r.fecha >= desde && r.fecha <= hasta && (!cabana || r.cabana === cabana))
+    .sort((a, b) => b.numero.localeCompare(a.numero));
+  const ultimoRecibo = recibos.reduce((m, r) => (r.numero > m ? r.numero : m), '');
+  // Nombre del huésped de un recibo: el de la reserva (fuente de verdad); si no tiene, el copiado en el recibo.
+  const nombreDelRecibo = (r: (typeof recibos)[number]) =>
+    nombreVisible(reservas.find((x) => x.uid === r.reservaUid)?.huesped ?? '') || nombreVisible(r.huesped) || r.huesped;
+  // Enlace a Recibos con todas las fechas (mantiene la cabaña elegida).
+  const urlRecibosTodos = `/admin?tab=recibos&desde=2020-01-01&hasta=2035-12-31${cabana ? `&cabana=${cabana}` : ''}`;
   // Reservas que tienen al menos una noche dentro del rango filtrado.
   const reservasDelPeriodo = reservas
     .filter((r) => r.estado !== 'Cancelada' && (!cabana || r.cabana === cabana) && r.checkIn <= hasta && r.checkOut > desde)
@@ -126,9 +157,19 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
   const ocupacion = ocupacionPorMes({ reservas, desde, hasta, cabana, agrupacion });
   const nombreAgrupacion = agrupacion === 'dia' ? 'día' : agrupacion;
   const estadia = estadiaPromedio(reservas, desde, hasta, cabana);
-  const libres = nochesLibres(reservas, hoy);
+  // Próximos 30 días, con los calendarios en vivo (igual que Calendario y Resumen).
+  const hasta30 = new Date(Date.parse(hoy) + 29 * 864e5).toISOString().slice(0, 10);
+  const vivo30: Partial<Record<CabinId, string[]>> = {};
+  if (tab === 'ocupacion') {
+    const meses = Array.from(new Set(fechasEntre(hoy, hasta30).map((d) => d.slice(0, 7))));
+    for (const m of await Promise.all(meses.map((x) => getMonthAvailability(+x.slice(0, 4), +x.slice(5), { admin: true })))) {
+      for (const c of m) vivo30[c.id] = [...(vivo30[c.id] ?? []), ...(c.busyNights ?? [])];
+    }
+  }
+  const libres = nochesLibres(reservas, hoy, 30, vivo30);
   const listaHuecos = huecos(reservas, hoy).filter((h) => !cabana || h.cabana === cabana);
   const ddmm = fechaAR;
+  const faltaDespegar = sinDespegar(cabanasVistas);
 
   // Año a comparar: el del "hasta" del filtro.
   const anio = Number(hasta.slice(0, 4));
@@ -155,6 +196,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
   const resultado = ganancia({ gastos, facturado: totales.realizado, cobrado: totales.cobrado, desde, hasta, cabana });
 
+  const hayGastos = Object.keys(resultado.porCategoria).length > 0;
+
   // Resumen: números desde Airtable; días ocupados en vivo, igual que /calendario.
   const datosResumen = { hoy, tarifas, reservas, preReservas, recibos, registroPreReservas, gastos };
   const resumen = tab === 'resumen' || tab === 'resumen2' ? resumenDelMes(datosResumen, searchParams.mes) : null;
@@ -163,7 +206,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
 
   const urlTab = (t: Pestana) => {
     // Solo lo que el usuario eligió con "Ver": si no, cada pestaña arranca en el mes en curso.
-    const elegido = (['agrupacion', 'desde', 'hasta', 'cabana'] as const).flatMap((k) => (searchParams[k] ? [[k, searchParams[k]!]] : []));
+    const elegido = (FILTROS[t] ?? []).flatMap((k) => (searchParams[k] ? [[k, searchParams[k]!]] : []));
     const q = new URLSearchParams([['tab', t], ...elegido]);
     return `/admin?${q.toString()}`;
   };
@@ -212,9 +255,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
         />
       )}
 
-      {tab !== 'calendario' && tab !== 'precios' && tab !== 'booking' && tab !== 'convertir' && !resumen && (
+      {tab === 'facturacion' && <h2 className="text-2xl font-bold">Facturación</h2>}
+      {tab === 'recibos' && <h2 className="text-2xl font-bold">Recibos</h2>}
+
+      {FILTROS[tab] && (
       <form key={`${tab}-${agrupacion}-${desde}-${hasta}-${cabana ?? ''}`} className="flex flex-wrap items-end gap-3 rounded-2xl bg-white p-4 shadow">
         <input type="hidden" name="tab" value={tab} />
+        {FILTROS[tab]!.includes('agrupacion') && (
         <label className="text-sm">
           Ver por
           <select name="agrupacion" defaultValue={agrupacion} className="mt-1 block rounded-lg border px-2 py-1">
@@ -223,15 +270,18 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
             <option value="mes">Mes</option>
           </select>
         </label>
+        )}
         <label className="text-sm">
           Cabaña
           <select name="cabana" defaultValue={cabana ?? ''} className="mt-1 block rounded-lg border px-2 py-1">
             <option value="">Todas</option>
-            {CABIN_IDS.map((c) => (
+            {CABIN_IDS.filter((c) => c === cabana || cabanasAbiertas(desde, hasta).includes(c)).map((c) => (
               <option key={c} value={c}>{NOMBRE_CABANA[c]}</option>
             ))}
           </select>
         </label>
+        {FILTROS[tab]!.includes('desde') && (
+        <>
         <label className="text-sm">
           Desde
           <input type="date" name="desde" defaultValue={desde} className="mt-1 block rounded-lg border px-2 py-1" />
@@ -240,6 +290,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
           Hasta
           <input type="date" name="hasta" defaultValue={hasta} className="mt-1 block rounded-lg border px-2 py-1" />
         </label>
+        </>
+        )}
         <button className="rounded-full bg-valle-brown px-5 py-2 font-semibold text-valle-cream">Ver</button>
       </form>
       )}
@@ -251,7 +303,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
           ['Realizado', totales.realizado],
           ['Pre-reservas y futuras (aprox.)', totales.aprox],
           ['Cobrado', totales.cobrado],
-          ['Saldo pendiente (todas las fechas)', totales.saldoPendiente],
+          ['Saldo pendiente (del período)', totales.saldoPendiente],
         ] as const).map(([titulo, valor]) => (
           <div key={titulo} className="rounded-2xl bg-white p-4 shadow">
             <p className="text-sm text-valle-dark/70">{titulo}</p>
@@ -266,7 +318,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
           ['Realizado (US$)', totales.realizadoUsd],
           ['Futuras (US$)', totales.aproxUsd],
           ['Cobrado (US$)', totales.cobradoUsd],
-          ['Saldo pendiente US$ (todas las fechas)', totales.saldoPendienteUsd],
+          ['Saldo pendiente US$ (del período)', totales.saldoPendienteUsd],
         ] as const).map(([titulo, valor]) => (
           <div key={titulo} className="rounded-2xl bg-sky-50 p-4 shadow">
             <p className="text-sm text-sky-900/70">{titulo}</p>
@@ -304,11 +356,11 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
               {reservasDelPeriodo.map((r) => (
                 <tr key={r.uid} className="border-t align-top">
                   <td className="py-2 pr-3">{NOMBRE_CABANA[r.cabana]}</td>
-                  <td className="pr-3">{r.huesped || <span className="text-valle-dark/50">{r.origen}</span>}</td>
+                  <td className="pr-3"><NombreHuesped titulo={r.huesped} sinNombre={r.origen} /></td>
                   <td className="whitespace-nowrap pr-3">{ddmm(r.checkIn)} → {ddmm(r.checkOut)}</td>
                   <td className="pr-3">{r.noches}</td>
                   <td className="pr-3">{r.personas ?? '—'}</td>
-                  <td className="whitespace-nowrap pr-3">{pesos(r.precio)}{typeof r.montoUsd === 'number' && <span className="block text-xs text-valle-dark/70">+ US$ {r.montoUsd.toLocaleString('es-AR')}</span>}</td>
+                  <td className="whitespace-nowrap pr-3">{pesos(r.precio)}{r.precioEstimado && ' (aprox.)'}{typeof r.montoUsd === 'number' && <span className="block text-xs text-valle-dark/70">+ US$ {r.montoUsd.toLocaleString('es-AR')}</span>}</td>
                   <td className="pr-3">{pesos(recibidoPorReserva(r.uid))}</td>
                   <td className="pr-3">{r.estado}</td>
                   <td className="max-w-xs whitespace-pre-line pr-3 text-xs text-valle-dark/80">{r.descripcion || '—'}</td>
@@ -343,7 +395,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
           </div>
           {cabanasVistas.map((c) => (
             <div key={c} className="rounded-2xl bg-white p-4 shadow">
-              <p className="text-sm text-valle-dark/70">Noches libres próximos 30 días · {NOMBRE_CABANA[c]}</p>
+              <p className="text-sm text-valle-dark/70">Noches libres del {ddmm(hoy)} al {ddmm(hasta30)} (30 días) · {NOMBRE_CABANA[c]}</p>
               <p className="text-2xl font-bold">{libres[c].length}</p>
             </div>
           ))}
@@ -466,7 +518,10 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
             </tbody>
           </table>
           <p className="mt-2 text-xs text-valle-dark/60">
-            Ellie = eventos de Google que empiezan con &quot;Reserva cabania&quot;. Despegar se cuenta cuando está configurado su calendario.
+            Ellie = eventos de Google que empiezan con &quot;Reserva cabania&quot;. Las estadías que cruzan el período cuentan solo las noches de adentro.
+            Despegar se cuenta cuando está configurado su calendario
+            {faltaDespegar.length > 0 ? ` (falta configurar: ${faltaDespegar.map((c) => NOMBRE_CABANA[c]).join(', ')})` : ''}; si la reserva también
+            está en Booking o Google, se cuenta ahí.
           </p>
         </div>
 
@@ -559,11 +614,13 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
           </div>
           <div className="rounded-2xl bg-white p-4 shadow">
             <p className="text-sm text-valle-dark/70">Ganancia sobre realizado (aprox.)</p>
-            <p className="text-2xl font-bold">{pesos(resultado.gananciaFacturado)}</p>
+            <p className="text-2xl font-bold">{hayGastos ? pesos(resultado.gananciaFacturado) : 'Sin gastos cargados'}</p>
+            {!hayGastos && <p className="text-xs text-valle-dark/60">Realizado: {pesos(totales.realizado)}</p>}
           </div>
           <div className="rounded-2xl bg-white p-4 shadow">
             <p className="text-sm text-valle-dark/70">Ganancia sobre cobrado</p>
-            <p className="text-2xl font-bold">{pesos(resultado.gananciaCobrado)}</p>
+            <p className="text-2xl font-bold">{hayGastos ? pesos(resultado.gananciaCobrado) : 'Sin gastos cargados'}</p>
+            {!hayGastos && <p className="text-xs text-valle-dark/60">Cobrado: {pesos(totales.cobrado)}</p>}
           </div>
           <div className="rounded-2xl bg-white p-4 shadow">
             <p className="text-sm text-valle-dark/70">Por categoría</p>
@@ -655,7 +712,15 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
       {tab === 'recibos' && (
       <>
       <section className="rounded-2xl bg-white p-4 shadow">
-        <h2 className="mb-4 text-xl font-bold">Reservas para cobrar</h2>
+        <h3 className="text-xl font-bold">Reservas para cobrar ({proximas.length})</h3>
+          <p className="mb-4 text-sm text-valle-dark/70">
+            Estadías del {ddmm(desde)} al {ddmm(hasta)}, sin las pagadas.
+            {fueraDelPeriodo > 0 && (
+              <>
+                {' '}Hay {fueraDelPeriodo} más fuera del período: <Link href={urlRecibosTodos} className="font-semibold text-valle-brown underline">ver todas</Link>.
+              </>
+            )}
+          </p>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead className="text-left text-valle-dark/70">
@@ -673,18 +738,29 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
               {proximas.map((r) => (
                 <tr key={r.uid} className="border-t align-top">
                   <td className="py-2 pr-3">{NOMBRE_CABANA[r.cabana]}</td>
-                  <td className="pr-3">{r.huesped || <span className="text-valle-dark/50">Booking</span>}</td>
+                  <td className="pr-3"><NombreHuesped titulo={r.huesped} sinNombre={r.origen} /></td>
                   <td className="pr-3 whitespace-nowrap">{fechaAR(r.checkIn)} → {fechaAR(r.checkOut)} ({r.noches} n.)</td>
-                  <td className="whitespace-nowrap pr-3">{pesos(r.precio)}{typeof r.montoUsd === 'number' && <span className="block text-xs text-valle-dark/70">+ US$ {r.montoUsd.toLocaleString('es-AR')}</span>}</td>
+                  <td className="whitespace-nowrap pr-3">{pesos(r.precio)}{r.precioEstimado && ' (aprox.)'}{typeof r.montoUsd === 'number' && <span className="block text-xs text-valle-dark/70">+ US$ {r.montoUsd.toLocaleString('es-AR')}</span>}</td>
                   <td className="pr-3">{pesos(recibidoPorReserva(r.uid))}</td>
                   <td className="max-w-xs whitespace-pre-line pr-3 text-xs text-valle-dark/80">{r.descripcion || '—'}</td>
                   <td>
-                    <form action={emitirRecibo} className="flex flex-wrap gap-2">
+                    <FormConfirmar accion={emitirRecibo} hoy={hoy} soloFechaFutura mensaje="La fecha del recibo es futura. ¿Emitirlo igual?" className="flex flex-wrap gap-2">
                       <input type="hidden" name="reservaUid" value={r.uid} />
                       <input name="recibido" type="text" inputMode="numeric" pattern="[1-9][0-9]*" title="Solo números, sin puntos ni comas. Ej: 30000" autoComplete="off" required placeholder="Monto" className="w-28 rounded-lg border px-2 py-1" />
                       <input name="fecha" type="date" required defaultValue={hoy} className="rounded-lg border px-2 py-1" />
                       <button className="rounded-full bg-valle-dark px-3 py-1 text-valle-cream">Seña</button>
-                    </form>
+                    </FormConfirmar>
+                    {r.id && r.checkOut <= hoy && (
+                      <FormConfirmar
+                        accion={marcarSaldada}
+                        mensaje={`¿Marcar como saldada la estadía de ${nombreVisible(r.huesped) || r.origen} (${ddmm(r.checkIn)})? No crea un recibo: lo que falta cuenta como cobrado el día del check-in.`}
+                        className="mt-2"
+                      >
+                        <input type="hidden" name="id" value={r.id} />
+                        <input type="hidden" name="volver" value={urlTab('recibos')} />
+                        <button className="rounded-full bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-700">Saldada</button>
+                      </FormConfirmar>
+                    )}
                   </td>
                 </tr>
               ))}
@@ -700,12 +776,16 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
 
       {recibos.length > 0 && (
         <section className="rounded-2xl bg-white p-4 shadow">
-          <h2 className="mb-4 text-xl font-bold">Recibos (señas y saldos)</h2>
+          <h3 className="text-xl font-bold">Recibos (señas y saldos)</h3>
+          <p className="mb-4 text-sm text-valle-dark/70">
+            {recibosDelPeriodo.length} de {recibos.length}, con fecha del {ddmm(desde)} al {ddmm(hasta)}.{' '}
+            {recibosDelPeriodo.length < recibos.length && <Link href={urlRecibosTodos} className="font-semibold text-valle-brown underline">Ver todos</Link>}
+          </p>
           <ul className="space-y-1 text-sm">
-            {[...recibos].sort((a, b) => b.numero.localeCompare(a.numero)).map((r) => (
+            {recibosDelPeriodo.map((r) => (
               <li key={r.numero}>
-                <Link href={`/admin/recibos/${r.numero}`} className="underline">{r.numero}</Link> · {fechaAR(r.fecha)} · {r.huesped} · {pesos(r.recibido)}
-                {r.id && <BorrarRecibo r={{ id: r.id, numero: r.numero, fecha: r.fecha, huesped: r.huesped, recibido: r.recibido }} eliminar={eliminarRecibo} />}
+                <Link href={`/admin/recibos/${r.numero}`} className="underline">{r.numero}</Link> · {fechaAR(r.fecha)}{r.fecha > hoy && <span className="ml-1 rounded bg-amber-100 px-1.5 text-xs text-amber-900">fecha futura</span>} · {nombreDelRecibo(r)} · {pesos(r.recibido)}
+                {r.id && <BorrarRecibo r={{ id: r.id, numero: r.numero, fecha: r.fecha, huesped: r.huesped, recibido: r.recibido }} ultimo={r.numero === ultimoRecibo} eliminar={eliminarRecibo} />}
               </li>
             ))}
           </ul>

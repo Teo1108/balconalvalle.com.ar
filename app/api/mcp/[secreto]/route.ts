@@ -6,6 +6,8 @@ import { todayAR } from '@/lib/disponibilidad';
 import { leerGastos, leerRegistroPreReservas } from '@/lib/facturacion/datos-analisis';
 import { leerPreReservas, leerRecibos } from '@/lib/facturacion/recibos';
 import { conPrecioDeNota } from '@/lib/facturacion/precio-nota';
+import { conUsdEstimado } from '@/lib/facturacion/convertir-usd';
+import { dolarDeHoy } from '@/lib/facturacion/dolar-historico';
 import { leerReservas, leerTarifas } from '@/lib/facturacion/sync';
 import { manejarMensaje, type Datos } from '@/lib/mcp/servidor';
 
@@ -20,15 +22,17 @@ function secretoValido(recibido: string): boolean {
 }
 
 async function cargarDatos(): Promise<Datos> {
-  const [reservas, preReservas, recibos, tarifas, registroPreReservas, gastos] = await Promise.all([
+  const hoy = todayAR();
+  const [reservas, preReservas, recibos, tarifas, registroPreReservas, gastos, dolar] = await Promise.all([
     leerReservas().then(conPrecioDeNota),
     leerPreReservas(),
     leerRecibos(),
     leerTarifas(),
     leerRegistroPreReservas(),
     leerGastos(),
+    dolarDeHoy(hoy),
   ]);
-  return { hoy: todayAR(), reservas, preReservas, recibos, tarifas, registroPreReservas, gastos };
+  return { hoy, reservas: conUsdEstimado(reservas, hoy, dolar), preReservas, recibos, tarifas, registroPreReservas, gastos };
 }
 
 const noEncontrado = () => new Response('Not found', { status: 404 });

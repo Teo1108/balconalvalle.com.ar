@@ -358,6 +358,8 @@ export default function GraficosModernos({
   realizado,
   aprox,
   variacion,
+  mismosDias,
+  hayGastos,
   porDia,
   ocupacion,
   ganancia,
@@ -370,7 +372,9 @@ export default function GraficosModernos({
   totalMes: number;
   realizado: number;
   aprox: number;
-  variacion: number | null;
+  variacion: number | null; // realizado contra realizado
+  mismosDias: boolean; // mes en curso: compara con los mismos días del anterior
+  hayGastos: boolean;
   porDia: number[];
   ocupacion: Array<{ nombre: string; pct: number }>;
   ganancia: number;
@@ -381,7 +385,7 @@ export default function GraficosModernos({
   const promedio = ocupacion.length ? Math.round(ocupacion.reduce((s, c) => s + c.pct, 0) / ocupacion.length) : 0;
   const etiquetas3 = [-2, -1, 0].map((k) => MESES[(mes + k + 12) % 12]);
   const textoVariacion =
-    variacion === null ? 'Sin datos del mes anterior' : `${variacion >= 0 ? '▲ +' : '▼ '}${variacion}% vs. mes anterior`;
+    variacion === null ? 'Sin realizado para comparar' : `Realizado: ${variacion >= 0 ? '▲ +' : '▼ '}${variacion}% vs. ${mismosDias ? 'mismos días del ' : ''}mes anterior`;
 
   return (
     <div className="space-y-4">
@@ -410,14 +414,14 @@ export default function GraficosModernos({
         <div className={tarjeta}>
           <p className={titulo}>Ganancia (sobre lo realizado)</p>
           <p className={`mt-1 text-2xl font-bold ${ganancia < 0 ? 'text-red-700' : 'text-valle-dark'}`}>
-            <Numero valor={ganancia} formato={(n) => (n < 0 ? `-${pesos(-n)}` : pesos(n))} />
+            {hayGastos ? <Numero valor={ganancia} formato={(n) => (n < 0 ? `-${pesos(-n)}` : pesos(n))} /> : 'Sin gastos cargados'}
           </p>
           <p className="text-xs text-valle-dark/60">Gastos {pesos(gastos)} · facturado últimos 3 meses:</p>
           <MiniBarras datos={d.ultimos3} etiquetas={etiquetas3} />
           <Link href="/admin?tab=gastos" className="mt-2 inline-block text-xs font-semibold text-valle-brown underline">Ver gastos</Link>
         </div>
         <div className={tarjeta}>
-          <p className={titulo}>Noches libres que quedan</p>
+          <p className={titulo}>Noches libres hasta fin de mes</p>
           <p className="mt-1 text-3xl font-bold text-valle-dark">
             <Numero valor={libres} />
           </p>

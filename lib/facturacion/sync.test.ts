@@ -149,6 +149,18 @@ describe('descripción', () => {
   });
 });
 
+describe('notas editadas en /admin', () => {
+  const plan = (guardada: string, calendario?: string) =>
+    planificarSync([fila({ descripcion: guardada })], [{ ...evento(), ...(calendario ? { descripcion: calendario } : {}) }], HOY, T, []);
+  it('no se pierden si el calendario no tiene nota o si la agrandan', () => {
+    expect(plan('94900 x noche').actualizar).toEqual([]);
+    expect(plan('seña paga. 94900 x noche', 'seña paga').actualizar).toEqual([]);
+  });
+  it('si el calendario dice otra cosa, manda el calendario', () => {
+    expect(plan('viejo', 'nuevo').actualizar[0].descripcion).toBe('nuevo');
+  });
+});
+
 import { filaDesdeAirtable } from './sync';
 
 describe('montos reales cargados a mano', () => {

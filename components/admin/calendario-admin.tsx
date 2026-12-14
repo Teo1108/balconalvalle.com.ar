@@ -31,7 +31,7 @@ function Cabana({ cabin, dias, hoy, quien }: { cabin: CabinMonth; dias: string[]
     <section className="rounded-2xl bg-white p-4 shadow">
       <div className="mb-3 flex items-baseline justify-between">
         <h3 className="text-xl font-bold">{cabin.name}</h3>
-        {cabin.busyNights && <span className="text-sm text-valle-dark/70">{libres} noches libres</span>}
+        {cabin.busyNights && <span className="text-sm text-valle-dark/70">{libres} noches libres hasta fin de mes</span>}
       </div>
       {cabin.busyNights === null ? (
         <p className="rounded-xl bg-valle-cream p-4 text-valle-dark/80">No se pudo leer el calendario de esta cabaña.</p>

@@ -92,13 +92,13 @@ export async function leerPreReservasAirtable(): Promise<PreReserva[]> {
 }
 
 // Reservas a las que se les puede emitir recibo: futuras, terminadas hace
-// menos de 30 días, o terminadas con saldo pendiente. Nunca canceladas.
+// menos de 30 días, o terminadas con saldo pendiente. Nunca canceladas ni pagadas/saldadas.
 export function reservasParaRecibo(reservas: FilaReserva[], recibos: FilaRecibo[], hoy: string): FilaReserva[] {
   const hace30 = new Date(Date.parse(`${hoy}T00:00:00Z`) - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const recibido = (uid: string) => recibos.filter((r) => r.reservaUid === uid).reduce((s, r) => s + r.recibido, 0);
   return reservas
     .filter((r) => {
-      if (r.estado === 'Cancelada') return false;
+      if (r.estado === 'Cancelada' || r.pagada) return false;
       if (r.estado === 'Futura' || r.checkOut >= hace30) return true;
       const pagos = recibos.filter((x) => x.reservaUid === r.uid);
       return pagos.length > 0 && recibido(r.uid) < r.precio;
@@ -110,6 +110,11 @@ export function reservasParaRecibo(reservas: FilaReserva[], recibos: FilaRecibo[
 export function saldoDeReserva(reserva: { uid: string; precio: number }, recibos: FilaRecibo[]): number {
   const pagado = recibos.filter((r) => r.reservaUid === reserva.uid).reduce((s, r) => s + r.recibido, 0);
   return Math.max(0, reserva.precio - pagado);
+}
+
+// Saldo pendiente total: lo que falta de cada reserva de "Reservas para cobrar".
+export function saldoPendiente(reservas: FilaReserva[], recibos: FilaRecibo[], hoy: string): number {
+  return reservasParaRecibo(reservas, recibos, hoy).reduce((s, r) => s + saldoDeReserva(r, recibos), 0);
 }
 
 // Cambiar la seña de una reserva desde /admin: corrige el primer recibo (la

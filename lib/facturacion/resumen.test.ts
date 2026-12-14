@@ -31,12 +31,13 @@ describe('resumenDelMes', () => {
     expect(s.porCabana.map((c) => [c.cabana, c.realizado + c.aprox])).toEqual([['cabana1', 79900 * 3], ['cabana2', 79900 * 2], ['cabana3', 0]]);
   });
 
-  it('compara con el mes anterior en %', () => {
+  it('compara lo realizado con los mismos días del mes anterior', () => {
     const s = resumenDelMes(base({
       reservas: [r({ uid: 'a' }), r({ uid: 'feb', checkIn: '2027-02-01', checkOut: '2027-02-03', noches: 2, precio: 2 * 99900, estado: 'Realizada' })],
     }));
     expect(s.totalMesAnterior).toBe(99900 * 2);
-    expect(s.variacion).toBe(Math.round(((79900 * 3) / (99900 * 2) - 1) * 100));
+    expect(s.variacion).toBe(Math.round((79900 / (99900 * 2) - 1) * 100)); // solo lo realizado: la noche del 10
+    expect(resumenDelMes(base(), '2027-05').variacion).toBeNull(); // mes futuro: nada realizado
   });
 
   it('sin facturación el mes anterior la variación es null', () => {

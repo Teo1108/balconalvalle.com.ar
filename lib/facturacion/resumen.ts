@@ -26,7 +26,8 @@ export type ResumenMes = {
   totales: Totales;
   totalMes: number; // realizado + aprox.
   totalMesAnterior: number;
-  variacion: number | null; // % contra el mes anterior; null si el anterior fue 0
+  variacion: number | null; // % de lo realizado contra el mes anterior (mes en curso: mismos días); null si no hay con qué comparar
+  hayGastos: boolean;
   porDia: Array<{ dia: string; acumulado: number }>;
   porCabana: Array<{ cabana: CabinId; realizado: number; aprox: number; cobrado: number }>;
   ocupacion: Record<CabinId, number>;
@@ -73,6 +74,14 @@ export function resumenDelMes(d: DatosResumen, mesElegido?: string): ResumenMes 
   const prev = reporte(anterior).totales;
   const totalMesAnterior = prev.realizado + prev.aprox;
 
+  // Realizado contra realizado. En el mes en curso, contra los mismos días del anterior.
+  const diasPasados = esMesActual ? Number(d.hoy.slice(8)) - 1 : 31;
+  const diasAnterior = Math.min(diasPasados, Number(anterior.hasta.slice(8)));
+  const realizadoAnterior =
+    desde < d.hoy && diasAnterior > 0
+      ? reporte({ desde: anterior.desde, hasta: `${anterior.desde.slice(0, 8)}${String(diasAnterior).padStart(2, '0')}` }).totales.realizado
+      : 0;
+
   const porClave = new Map(reporte({ desde, hasta, agrupacion: 'dia' }).barras.map((b) => [b.clave, b.realizado + b.aprox]));
   let acumulado = 0;
   const porDia = fechasEntre(desde, hasta).map((dia) => ({ dia, acumulado: (acumulado += porClave.get(dia) ?? 0) }));
@@ -115,7 +124,7 @@ export function resumenDelMes(d: DatosResumen, mesElegido?: string): ResumenMes 
     totales,
     totalMes,
     totalMesAnterior,
-    variacion: totalMesAnterior ? Math.round((totalMes / totalMesAnterior - 1) * 100) : null,
+    variacion: realizadoAnterior ? Math.round((totales.realizado / realizadoAnterior - 1) * 100) : null,
     porDia,
     porCabana: cabanas.map((cabana) => {
       const t = reporte({ desde, hasta, cabana }).totales;
@@ -131,6 +140,7 @@ export function resumenDelMes(d: DatosResumen, mesElegido?: string): ResumenMes 
       .slice(0, esMesActual ? 5 : 8)
       .map((r) => ({ cabana: r.cabana, huesped: quien(r), checkIn: r.checkIn, checkOut: r.checkOut, noches: r.noches })),
     gastos: resultado.gastos,
+    hayGastos: Object.keys(resultado.porCategoria).length > 0,
     ganancia: resultado.gananciaFacturado,
     preReservas: { pendientes: pre.pendientes, pagadas: pre.pagadas, vencidas: pre.vencidas },
   };

@@ -8,9 +8,11 @@ type Accion = (form: FormData) => void | Promise<void>;
 
 export default function BorrarRecibo({
   r,
+  ultimo,
   eliminar,
 }: {
   r: { id: string; numero: string; fecha: string; huesped: string; recibido: number };
+  ultimo?: boolean; // el de número más alto: si se borra, el próximo recibo reutiliza el número
   eliminar: Accion;
 }) {
   return (
@@ -18,7 +20,7 @@ export default function BorrarRecibo({
       action={eliminar}
       className="inline"
       onSubmit={(e) => {
-        const texto = `¿Borrar el recibo ${r.numero} del ${fechaAR(r.fecha)} (${r.huesped}) por $${r.recibido.toLocaleString('es-AR')}? No se puede deshacer.`;
+        const texto = `¿Borrar el recibo ${r.numero} del ${fechaAR(r.fecha)} (${r.huesped}) por $${r.recibido.toLocaleString('es-AR')}? No se puede deshacer.${ultimo ? ` El próximo recibo va a volver a usar el número ${r.numero}.` : ''}`;
         if (!window.confirm(texto)) e.preventDefault();
       }}
     >

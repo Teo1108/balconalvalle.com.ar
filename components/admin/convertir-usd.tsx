@@ -19,7 +19,7 @@ const aNumero = (v: string) => {
   return Number(/^\d{1,3}(\.\d{3})+$/.test(t) ? t.replace(/\./g, '') : t);
 };
 
-// Tools → pasar a pesos las reservas cobradas en dólares con la cotización que cargue el admin.
+// Herramientas → pasar a pesos las reservas cobradas en dólares con la cotización que cargue el admin.
 export default function ConvertirUsd({ filas, convertir, historico }: { filas: FilaUsd[]; convertir: Accion; historico: Historico }) {
   const router = useRouter();
   const [general, setGeneral] = useState('');
@@ -94,7 +94,7 @@ export default function ConvertirUsd({ filas, convertir, historico }: { filas: F
 
   return (
     <section className="space-y-4">
-      <h2 className="text-2xl font-bold">Pasar dólares a pesos</h2>
+      <h2 className="text-2xl font-bold">Pasar USD a pesos</h2>
       <p className="text-sm text-valle-dark/70">
         Reservas con Monto (USD) cargado, Monto (ARS) vacío o en 0, y check-in anterior a hoy. Cargá el valor del dólar (o tocá &quot;Dólar histórico API&quot;: venta del oficial del día del check-in, o del día hábil anterior), marcá las reservas y tocá
         Aplicar: se guarda Monto (ARS) = Monto (USD) × valor del dólar, que pasa a ser el Total en pesos de Facturación. Monto (USD) no se toca.

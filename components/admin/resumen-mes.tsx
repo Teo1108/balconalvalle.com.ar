@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { NOMBRE_CABANA as NOMBRE, type CabinId, type CabinMonth } from '@/lib/disponibilidad';
 import { fechasEntre } from '@/lib/facturacion/indicadores';
 import { libresRestantes, type ResumenMes } from '@/lib/facturacion/resumen';
+import NombreHuesped from './nombre-huesped';
 import EditarReserva from './editar-reserva';
 import { fechaAR } from '@/lib/fecha';
 import type { DatosModernos } from '@/lib/facturacion/resumen-moderno';
@@ -43,7 +44,7 @@ function Calendario({
     <div className={tarjeta}>
       <div className="mb-3 flex items-baseline justify-between">
         <h3 className="font-semibold text-valle-dark">{NOMBRE[cabana]}</h3>
-        <span className="text-xs text-valle-dark/60">{libres} noches libres</span>
+        <span className="text-xs text-valle-dark/60">{libres} noches libres hasta fin de mes</span>
       </div>
       {!enVivo && (
         <p className="mb-2 text-xs text-valle-dark/60">No se pudo leer el calendario en vivo: se muestra lo guardado en Airtable.</p>
@@ -128,6 +129,9 @@ function PorCobrar({ s, tab, marcarPagada, modificar }: { s: ResumenMes; tab: st
   return (
     <div className={tarjeta}>
       <p className={titulo}>Por cobrar: ingresos de los últimos 3 días sin marcar como pagados ({s.porCobrar.length})</p>
+      <p className="text-xs text-valle-dark/60">
+        Saldo pendiente del mes: {pesos(s.totales.saldoPendiente)} · <Link href="/admin?tab=recibos" className="font-semibold text-valle-brown underline">ver en Recibos</Link>
+      </p>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="text-left text-valle-dark/70">
@@ -148,11 +152,11 @@ function PorCobrar({ s, tab, marcarPagada, modificar }: { s: ResumenMes; tab: st
             {s.porCobrar.map((r) => (
               <tr key={r.uid} className="border-t border-valle-sand/40 align-top">
                 <td className="py-2 pr-3">{NOMBRE[r.cabana]}</td>
-                <td className="pr-3">{r.huesped || <span className="text-valle-dark/50">{r.origen}</span>}</td>
+                <td className="pr-3"><NombreHuesped titulo={r.huesped} sinNombre={r.origen} /></td>
                 <td className="whitespace-nowrap pr-3">{fecha(r.checkIn)} → {fecha(r.checkOut)}</td>
                 <td className="pr-3">{r.noches}</td>
                 <td className="pr-3">{r.personas ?? '—'}</td>
-                <td className="whitespace-nowrap pr-3">{pesos(r.precio)}{typeof r.montoUsd === 'number' && <span className="block text-xs text-valle-dark/70">+ US$ {r.montoUsd.toLocaleString('es-AR')}</span>}</td>
+                <td className="whitespace-nowrap pr-3">{pesos(r.precio)}{r.precioEstimado && ' (aprox.)'}{typeof r.montoUsd === 'number' && <span className="block text-xs text-valle-dark/70">+ US$ {r.montoUsd.toLocaleString('es-AR')}</span>}</td>
                 <td className="pr-3">{pesos(r.recibido)}</td>
                 <td className="pr-3">{r.estado}</td>
                 <td className="max-w-xs whitespace-pre-line pr-3 text-xs text-valle-dark/80">{r.descripcion || '—'}</td>
@@ -215,7 +219,7 @@ export default function ResumenMesVista({
   const url = (m: string) => `/admin?tab=${tab}&mes=${m}`;
   const flecha = 'inline-flex h-10 w-10 items-center justify-center rounded-full bg-white text-valle-dark shadow-sm ring-1 ring-valle-sand/40 hover:bg-valle-sand/30';
   const variacion =
-    s.variacion === null ? 'Sin datos del mes anterior' : `${s.variacion >= 0 ? '+' : ''}${s.variacion}% vs. mes anterior`;
+    s.variacion === null ? 'Sin realizado para comparar' : `Realizado: ${s.variacion >= 0 ? '+' : ''}${s.variacion}% vs. ${s.esMesActual ? 'mismos días del ' : ''}mes anterior`;
   const barras = s.porCabana.map((c) => ({ nombre: NOMBRE[c.cabana], realizado: c.realizado, aprox: c.aprox, cobrado: c.cobrado }));
 
   return (
@@ -241,6 +245,8 @@ export default function ResumenMesVista({
           realizado={s.totales.realizado}
           aprox={s.totales.aprox}
           variacion={s.variacion}
+          mismosDias={s.esMesActual}
+          hayGastos={s.hayGastos}
           porDia={s.porDia.map((p) => p.acumulado)}
           ocupacion={s.cabanas.map((c) => ({ nombre: NOMBRE[c], pct: s.ocupacion[c] }))}
           ganancia={s.ganancia}
@@ -288,7 +294,7 @@ export default function ResumenMesVista({
             ))}
           </div>
           <p className="mt-4 text-xs text-valle-dark/60">
-            Noches libres que quedan: {libresTotal}
+            Noches libres hasta fin de mes: {libresTotal}
           </p>
         </div>
 
@@ -305,7 +311,7 @@ export default function ResumenMesVista({
           <div className={tarjeta}>
             <p className={titulo}>Gastos y ganancia</p>
             <p className="mt-2 text-sm text-valle-dark">Gastos: <b>{pesos(s.gastos)}</b></p>
-            <p className="text-sm text-valle-dark">Ganancia (sobre lo realizado): <b>{pesos(s.ganancia)}</b></p>
+            <p className="text-sm text-valle-dark">Ganancia (sobre lo realizado): <b>{s.hayGastos ? pesos(s.ganancia) : 'sin gastos cargados'}</b></p>
             <Link href="/admin?tab=gastos" className="mt-2 inline-block text-xs font-semibold text-valle-brown underline">Ver gastos</Link>
           </div>
           <PreReservas s={s} />

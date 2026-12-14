@@ -24,6 +24,7 @@ export type FilaReserva = {
   montoArs?: number; // monto real cobrado en pesos (cargado a mano; la sync no lo toca)
   montoUsd?: number; // monto real cobrado en dólares (cargado a mano; la sync no lo toca)
   pagada?: boolean; // marcada como pagada desde /admin (la sync no la toca)
+  precioEstimado?: boolean; // precio en pesos estimado con el dólar de hoy (no se guarda)
   personas?: number; // cargado desde /admin (la sync no lo toca)
 };
 
@@ -63,6 +64,14 @@ const esReunion = (e: EventoCabana) => /^reuni[oó]n/i.test(e.summary.trim());
 
 const CAMPOS_COMPARADOS = ['cabana', 'huesped', 'checkIn', 'checkOut', 'noches', 'precio', 'estado', 'creada', 'descripcion'] as const;
 
+// Las notas editadas desde /admin no se pierden: si el calendario no trae nota, o la
+// guardada contiene la del calendario, queda la guardada. Si dicen cosas distintas,
+// manda el calendario.
+function notaVigente(guardada?: string, calendario?: string): string | undefined {
+  if (!calendario) return guardada;
+  return guardada?.includes(calendario) ? guardada : calendario;
+}
+
 // Con historial: también carga las estadías ya terminadas (como Realizada).
 // Se usa una sola vez para traer el pasado de los calendarios.
 export function planificarSync(
@@ -98,6 +107,8 @@ export function planificarSync(
     if (delCalendario) {
       // Booking y Despegar no traen nombre: se conserva el que se completó (mail de llegadas o a mano).
       const nueva = { ...delCalendario, huesped: delCalendario.huesped || fila.huesped };
+      const nota = notaVigente(fila.descripcion, delCalendario.descripcion);
+      if (nota) nueva.descripcion = nota;
       if (CAMPOS_COMPARADOS.some((k) => fila[k] !== nueva[k])) aActualizar.push({ ...nueva, id: fila.id });
     } else if (fila.checkOut <= hoy) {
       aActualizar.push({ ...fila, estado: 'Realizada' });

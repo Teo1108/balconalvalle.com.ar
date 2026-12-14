@@ -76,7 +76,7 @@ export default function ImportarBooking({ importar }: { importar: Accion }) {
 
   return (
     <section className="space-y-4">
-      <h2 className="text-2xl font-bold">Importar CSV de Booking</h2>
+      <h2 className="text-2xl font-bold">Importar Booking</h2>
       <p className="text-sm text-valle-dark/70">
         Subí el &quot;reservation statements overview&quot; mensual de Booking. Primero se muestra una simulación; nada se guarda hasta tocar Aplicar.
         Completa huésped, personas, monto y comisión en USD, número de reserva y canceladas. En la cabaña 2 el total suma el 21% de IVA que Booking cobra aparte.

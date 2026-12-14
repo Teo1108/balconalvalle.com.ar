@@ -15,6 +15,9 @@ const FEED_DESPEGAR: Record<CabinId, string | undefined> = {
   cabana3: process.env.ICAL_CABANA3_DESPEGAR,
 };
 
+// Cabañas sin calendario de Despegar configurado (sus reservas de Despegar no se ven como tales).
+export const sinDespegar = (cabanas: CabinId[]) => cabanas.filter((c) => !FEED_DESPEGAR[c]);
+
 const seSuperponen = (a: IcsEvent, b: IcsEvent) => a.start < b.end && b.start < a.end;
 
 // Los calendarios se copian entre sí (Booking ↔ Despegar ↔ Google), así que la

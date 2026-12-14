@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useFormStatus } from 'react-dom';
 import Link from 'next/link';
+import FormConfirmar from './form-confirmar';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   BarChart3,
@@ -25,9 +26,11 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 
+const CONFIRMAR_SYNC = '¿Actualizar reservas? Copia ahora los calendarios a Airtable: puede crear, modificar o cancelar reservas.';
+
 export type PestanaAdmin = { id: string; label: string; href: string };
 
-// "Actualizar reservas" como ítem del menú Tools (va dentro de un <form action={sincronizar}>).
+// "Actualizar reservas" como ítem del menú Herramientas (va dentro de un <form action={sincronizar}>).
 function ItemSync() {
   const { pending } = useFormStatus();
   return (
@@ -60,7 +63,7 @@ const GRUPOS: Array<{ id: string; label: string; items: Item[] }> = [
   },
   {
     id: 'tools',
-    label: 'Tools',
+    label: 'Herramientas',
     items: [
       { id: 'booking', descripcion: 'Subir el CSV mensual de Booking', icono: Upload },
       { id: 'convertir', descripcion: 'Pasar a pesos las reservas cobradas en dólares', icono: Coins },
@@ -103,6 +106,9 @@ export default function AdminNavbar({
   const [abierto, setAbierto] = useState<string | null>(null);
   const [movil, setMovil] = useState(false);
   const [seccionMovil, setSeccionMovil] = useState<string | null>(null);
+  // Grupo abierto con un click: queda fijo hasta otro click, un click afuera o Esc.
+  const [fijo, setFijo] = useState<string | null>(null);
+  const nav = useRef<HTMLElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>();
   const porId = new Map(pestanas.map((p) => [p.id, p]));
   const nombreActiva = porId.get(activa)?.label ?? '';
@@ -118,16 +124,34 @@ export default function AdminNavbar({
   });
 
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && (setAbierto(null), setMovil(false));
+    const cerrarTodo = () => {
+      setAbierto(null);
+      setFijo(null);
+      setMovil(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && cerrarTodo();
+    const afuera = (e: PointerEvent) => !nav.current?.contains(e.target as Node) && cerrarTodo();
     window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
+    document.addEventListener('pointerdown', afuera);
+    return () => {
+      window.removeEventListener('keydown', esc);
+      document.removeEventListener('pointerdown', afuera);
+      clearTimeout(timer.current);
+    };
   }, []);
 
   const abrir = (id: string) => {
     clearTimeout(timer.current);
     setAbierto(id);
   };
+  const cerrar = () => {
+    clearTimeout(timer.current);
+    setAbierto(null);
+    setFijo(null);
+  };
   const cerrarPronto = () => {
+    if (fijo && fijo === abierto) return;
+    clearTimeout(timer.current);
     timer.current = setTimeout(() => setAbierto(null), 150);
   };
   const grupo = GRUPOS.find((g) => g.id === abierto);
@@ -156,23 +180,25 @@ export default function AdminNavbar({
 
   return (
     <nav
+      ref={nav}
       aria-label="Administración"
       className={`relative z-40 rounded-2xl border border-black/40 ${FONDO} ${SOMBRA_BARRA}`}
       onMouseLeave={cerrarPronto}
     >
       <div className="flex items-center justify-between gap-3 px-4 py-2.5">
-        <div className="min-w-0">
-          <p className="text-lg font-bold leading-tight text-valle-cream">Balcón al Valle</p>
-          <p className="text-xs text-valle-sand">Administración · {nombreActiva}</p>
+        <div className="min-w-0 lg:w-60">
+          <p className="truncate text-lg font-bold leading-tight text-valle-cream">Balcón al Valle</p>
+          <p className="truncate text-xs text-valle-sand" title={nombreActiva}>Administración · {nombreActiva}</p>
         </div>
 
         {/* Escritorio */}
-        <div className={`hidden items-center gap-1 rounded-xl bg-black/20 p-1 md:flex ${SOMBRA_CANAL}`}>
+        <div className={`hidden items-center gap-1 rounded-xl bg-black/20 p-1 lg:flex ${SOMBRA_CANAL}`}>
           {directas.map(({ id, href, label, icono: Icono }) => (
             <Link
               key={id}
               href={href}
-              onMouseEnter={() => setAbierto(null)}
+              onPointerEnter={(e) => e.pointerType === 'mouse' && cerrar()}
+              onClick={cerrar}
               className="relative flex items-center gap-1.5 rounded-lg px-4 py-1.5 text-sm font-medium text-valle-cream/85 transition-colors hover:text-valle-cream"
             >
               {!abierto && activa === id && (
@@ -192,11 +218,14 @@ export default function AdminNavbar({
               <button
                 key={g.id}
                 type="button"
-                onMouseEnter={() => abrir(g.id)}
-                onFocus={() => abrir(g.id)}
-                onClick={() => (abierto === g.id ? setAbierto(null) : abrir(g.id))}
+                onPointerEnter={(e) => e.pointerType === 'mouse' && abrir(g.id)}
+                onClick={() => {
+                  if (abierto === g.id && fijo === g.id) return cerrar();
+                  abrir(g.id);
+                  setFijo(g.id);
+                }}
                 aria-expanded={abierto === g.id}
-                aria-haspopup="true"
+                aria-controls="admin-menu-panel"
                 className="relative flex items-center gap-1 rounded-lg px-4 py-1.5 text-sm font-medium text-valle-cream/85 transition-colors hover:text-valle-cream"
               >
                 {(abierto ? abierto === g.id : contieneActiva) && (
@@ -214,7 +243,7 @@ export default function AdminNavbar({
         </div>
 
         <div className="flex items-center gap-2">
-          <form action={salir} className="hidden md:block">
+          <form action={salir} className="hidden lg:block">
             <button
               className={`flex items-center gap-1.5 rounded-xl bg-gradient-to-b from-[#9a3a29] to-valle-brown px-4 py-2 text-sm font-semibold text-valle-cream transition-transform active:translate-y-px ${SOMBRA_BOTON}`}
             >
@@ -223,7 +252,7 @@ export default function AdminNavbar({
           </form>
           <button
             type="button"
-            className="rounded-lg p-1.5 text-valle-cream md:hidden"
+            className="rounded-lg p-1.5 text-valle-cream lg:hidden"
             onClick={() => setMovil((v) => !v)}
             aria-label={movil ? 'Cerrar menú' : 'Abrir menú'}
             aria-expanded={movil}
@@ -238,12 +267,13 @@ export default function AdminNavbar({
         {grupo && (
           <motion.div
             key="panel"
+            id="admin-menu-panel"
             initial={{ opacity: 0, y: -6, scale: 0.98 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -6, scale: 0.98 }}
             transition={{ duration: 0.18 }}
             onMouseEnter={() => clearTimeout(timer.current)}
-            className="absolute inset-x-0 top-full hidden pt-2 md:block"
+            className="absolute inset-x-0 top-full hidden pt-2 lg:block"
           >
             <motion.div layout className={`mx-auto max-w-3xl overflow-hidden rounded-2xl border border-black/40 p-3 ${FONDO} ${SOMBRA_BARRA}`}>
               <AnimatePresence mode="wait" initial={false}>
@@ -256,13 +286,13 @@ export default function AdminNavbar({
                   className="grid grid-cols-2 gap-1 lg:grid-cols-4"
                 >
                   {grupo.items.map((i) => (
-                    <ItemLink key={i.id} item={i} onClick={() => setAbierto(null)} />
+                    <ItemLink key={i.id} item={i} onClick={cerrar} />
                   ))}
                   {grupo.id === 'tools' && (
-                    <form action={sincronizar}>
+                    <FormConfirmar accion={sincronizar} mensaje={CONFIRMAR_SYNC} className="col-span-full mt-2 border-t border-valle-sand/25 pt-2">
                       <input type="hidden" name="volver" value={volver} />
                       <ItemSync />
-                    </form>
+                    </FormConfirmar>
                   )}
                 </motion.div>
               </AnimatePresence>
@@ -279,7 +309,7 @@ export default function AdminNavbar({
             animate={{ height: 'auto', opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
             transition={{ duration: 0.25 }}
-            className="overflow-hidden md:hidden"
+            className="overflow-hidden lg:hidden"
           >
             <div className="space-y-1 border-t border-black/40 px-3 pb-4 pt-2">
               {directas.map(({ id, href, label, icono: Icono }) => (
@@ -311,10 +341,10 @@ export default function AdminNavbar({
                             <ItemLink key={i.id} item={i} onClick={() => setMovil(false)} />
                           ))}
                           {g.id === 'tools' && (
-                            <form action={sincronizar}>
+                            <FormConfirmar accion={sincronizar} mensaje={CONFIRMAR_SYNC} className="mt-2 border-t border-valle-sand/25 pt-2">
                               <input type="hidden" name="volver" value={volver} />
                               <ItemSync />
-                            </form>
+                            </FormConfirmar>
                           )}
                         </div>
                       </motion.div>

@@ -38,6 +38,16 @@ describe('conPrecioDeNota', () => {
     expect(x.precio).toBe(179700);
   });
 
+  it('lee el precio pactado del título del evento', () => {
+    expect(conPrecioDeNota([r({ huesped: 'Juan Insaurralde - cab2 94900 x noche' })])[0].precio).toBe(284700);
+    expect(conPrecioDeNota([r({ huesped: 'Alex leonel - cab2 20000 99900 x noche' })])[0].precio).toBe(299700);
+    expect(conPrecioDeNota([r({ huesped: 'Valeria Soto - 240 usd' })])[0].precio).toBe(209700);
+  });
+
+  it('la nota manda sobre el título', () => {
+    expect(conPrecioDeNota([r({ huesped: 'Juan 94900 x noche', descripcion: '59900 x noche' })])[0].precio).toBe(179700);
+  });
+
   it('sin precio en la nota queda la tarifa', () => {
     expect(conPrecioDeNota([r({ descripcion: 'pago 94900 pesos' }), r({})]).map((x) => x.precio)).toEqual([209700, 209700]);
   });

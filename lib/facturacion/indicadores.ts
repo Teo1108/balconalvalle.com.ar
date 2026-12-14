@@ -63,8 +63,15 @@ export function ocupacionPorMes(p: {
   return { meses, total: disponiblesTotal ? redondear1((ocupadasTotal / disponiblesTotal) * 100) : 0 };
 }
 
-export function nochesLibres(reservas: FilaReserva[], hoy: string, dias = 30): Record<CabinId, string[]> {
+// enVivo: noches ocupadas leídas de los calendarios, además de lo guardado en Airtable.
+export function nochesLibres(
+  reservas: FilaReserva[],
+  hoy: string,
+  dias = 30,
+  enVivo: Partial<Record<CabinId, string[]>> = {},
+): Record<CabinId, string[]> {
   const ocupadas = nochesOcupadas(reservas);
+  for (const c of CABIN_IDS) for (const d of enVivo[c] ?? []) ocupadas[c].add(d);
   const fechas = fechasEntre(hoy, sumarDias(hoy, dias - 1));
   return porCabana((c) => fechas.filter((d) => abiertaEn(c, d) && !ocupadas[c].has(d)));
 }

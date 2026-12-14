@@ -5,6 +5,7 @@ import {
   ganancia,
   huespedesQueVuelven,
   nombreHuesped,
+  nombreVisible,
   origenes,
   planificarPreReservas,
   resumenPreReservas,
@@ -43,7 +44,7 @@ describe('origenes', () => {
   it('suma reservas, noches y facturado por canal, sin canceladas', () => {
     const o = origenes(
       [
-        r({ uid: 'a', origen: 'Booking', noches: 3, precio: 300 }),
+        r({ uid: 'a', origen: 'Booking', checkOut: '2027-03-13', noches: 3, precio: 300 }),
         r({ uid: 'b', huesped: 'Reserva cabania1 - Ana', noches: 2, precio: 200 }),
         r({ uid: 'c', huesped: 'Ana', estado: 'Cancelada' }),
       ],
@@ -56,6 +57,24 @@ describe('origenes', () => {
       { canal: 'Despegar', reservas: 0, noches: 0, facturado: 0 },
       { canal: 'Directo', reservas: 0, noches: 0, facturado: 0 },
     ]);
+  });
+});
+
+describe('origenes por noche', () => {
+  it('una estadía que cruza de mes cuenta solo las noches y la plata del período', () => {
+    const cruza = r({ origen: 'Booking', checkIn: '2026-12-25', checkOut: '2027-01-05', noches: 11, precio: 958900 });
+    expect(origenes([cruza], '2026-12-01', '2026-12-31')[0]).toEqual({ canal: 'Booking', reservas: 1, noches: 7, facturado: 610209 });
+    expect(origenes([cruza], '2027-01-01', '2027-01-31')[0]).toEqual({ canal: 'Booking', reservas: 1, noches: 4, facturado: 348691 });
+    expect(origenes([cruza], '2027-01-05', '2027-01-31')[0].reservas).toBe(0);
+  });
+});
+
+describe('nombreVisible', () => {
+  it('separa el nombre de las notas del título y conserva mayúsculas', () => {
+    expect(nombreVisible('Alex leonel - cab2 20000 99900 x noche')).toBe('Alex leonel');
+    expect(nombreVisible('Valeria Soto - 240 usd')).toBe('Valeria Soto');
+    expect(nombreVisible('Reserva cabania1 - Pablo Garcia - 2 día(s) en cabania1')).toBe('Pablo Garcia');
+    expect(nombreVisible('')).toBe('');
   });
 });
 

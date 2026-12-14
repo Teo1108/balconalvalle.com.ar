@@ -59,6 +59,12 @@ describe('reservasParaRecibo', () => {
   });
 });
 
+describe('reservas saldadas', () => {
+  it('una marcada como pagada no aparece para cobrar', () => {
+    expect(reservasParaRecibo([res({ pagada: true })], [], '2027-02-01')).toEqual([]);
+  });
+});
+
 import { preReservasDesdeIcs } from './recibos';
 
 describe('preReservasDesdeIcs', () => {

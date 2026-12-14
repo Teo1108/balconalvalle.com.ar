@@ -33,3 +33,20 @@ describe('pesosDeUsd y cotizacionValida', () => {
     expect(cotizacionValida(1_000_000)).toBe(false);
   });
 });
+
+import { conUsdEstimado } from './convertir-usd';
+
+describe('conUsdEstimado', () => {
+  const b = (p: Partial<FilaReserva>): FilaReserva => ({
+    uid: 'b', cabana: 'cabana1', origen: 'Booking', huesped: '', checkIn: '2026-12-30', checkOut: '2027-01-04',
+    noches: 5, precio: 0, estado: 'Futura', montoUsd: 296.8, montoArs: 0, ...p,
+  });
+  it('una futura en dólares toma un valor estimado en pesos', () => {
+    expect(conUsdEstimado([b({})], '2026-12-09', 1500)[0]).toMatchObject({ precio: 445200, precioEstimado: true });
+  });
+  it('no toca las pasadas, las que tienen pesos, ni nada si no hay cotización', () => {
+    expect(conUsdEstimado([b({ checkIn: '2026-12-01' })], '2026-12-09', 1500)[0].precio).toBe(0);
+    expect(conUsdEstimado([b({ precio: 1000 })], '2026-12-09', 1500)[0].precio).toBe(1000);
+    expect(conUsdEstimado([b({})], '2026-12-09', null)[0].precio).toBe(0);
+  });
+});

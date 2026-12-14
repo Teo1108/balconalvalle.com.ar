@@ -55,6 +55,7 @@ export default function EditarReserva({
         <label className="block">
           Notas del calendario
           <textarea name="notas" rows={3} defaultValue={r.descripcion ?? ''} className={campo} />
+          <span className="text-[11px] text-valle-dark/60">Si el evento ya tiene nota en Google, agregá texto sin borrar el que está (o cambialo en Google).</span>
         </label>
         <button className="w-full rounded-full bg-valle-brown py-1.5 font-semibold text-valle-cream">Guardar</button>
       </form>

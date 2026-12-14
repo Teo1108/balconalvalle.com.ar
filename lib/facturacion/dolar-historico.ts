@@ -32,6 +32,20 @@ export function cotizacionDelDia(indice: Map<string, number>, fecha: string): Co
   return null;
 }
 
+// Dólar de hoy para estimar; null si la API falla o tarda (las pantallas siguen sin él).
+export async function dolarDeHoy(hoy: string): Promise<number | null> {
+  try {
+    const serie = await Promise.race([
+      leerSerieDolarOficial(),
+      new Promise<never>((_, rechazar) => setTimeout(() => rechazar(new Error('demoró más de 4 s')), 4000)),
+    ]);
+    return cotizacionDelDia(indicePorFecha(serie), hoy)?.valor ?? null;
+  } catch (e) {
+    console.error('[dolar-de-hoy]', e);
+    return null;
+  }
+}
+
 // Pide la serie desde el servidor; Next la cachea 6 h.
 export async function leerSerieDolarOficial(): Promise<CotizacionDia[]> {
   const res = await fetch(URL_DOLAR_OFICIAL, { next: { revalidate: 6 * 60 * 60 } });

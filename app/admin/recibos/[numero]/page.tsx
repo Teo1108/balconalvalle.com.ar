@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { fechaAR } from '@/lib/fecha';
 import { notFound } from 'next/navigation';
 import { leerRecibos, PIE_RECIBO } from '@/lib/facturacion/recibos';
+import { nombreVisible } from '@/lib/facturacion/analisis';
+import { leerReservas } from '@/lib/facturacion/sync';
 import BotonImprimir from './boton-imprimir';
 
 export const dynamic = 'force-dynamic';
@@ -13,6 +15,7 @@ export default async function ReciboPage({ params }: { params: { numero: string 
   const recibos = await leerRecibos();
   const recibo = recibos.find((r) => r.numero === params.numero);
   if (!recibo) notFound();
+  const reserva = (await leerReservas()).find((r) => r.uid === recibo.reservaUid);
 
   // Saldo: total menos todo lo recibido para esa reserva hasta este recibo.
   const recibidoHastaAca = recibos
@@ -20,8 +23,11 @@ export default async function ReciboPage({ params }: { params: { numero: string 
     .reduce((s, r) => s + r.recibido, 0);
   const saldo = Math.max(0, recibo.total - recibidoHastaAca);
 
+  // El nombre sale de la reserva (fuente de verdad); si no tiene, el copiado en el recibo.
+  const huesped = nombreVisible(reserva?.huesped ?? '') || nombreVisible(recibo.huesped) || recibo.huesped;
+
   const filas: Array<[string, string]> = [
-    ['Huésped', recibo.huesped],
+    ['Huésped', huesped],
     ['Cabaña', NOMBRE_CABANA[recibo.cabana] ?? recibo.cabana],
     ['Check-in', recibo.checkIn],
     ['Check-out', recibo.checkOut],

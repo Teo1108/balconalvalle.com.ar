@@ -31,14 +31,24 @@ export function origenes(
   hasta: string,
   cabana?: CabinId,
 ): Array<{ canal: Canal; reservas: number; noches: number; facturado: number }> {
-  const filas = vigentes(reservas).filter((r) => enRango(r, desde, hasta, cabana));
+  // Por noche, igual que Facturado: de cada estadía cuenta solo lo que cae en el período.
+  const finExclusivo = new Date(Date.parse(hasta) + DIA_MS).toISOString().slice(0, 10);
+  const filas = vigentes(reservas)
+    .filter((r) => !cabana || r.cabana === cabana)
+    .map((r) => {
+      const desdeNoche = r.checkIn > desde ? r.checkIn : desde;
+      const hastaNoche = r.checkOut < finExclusivo ? r.checkOut : finExclusivo;
+      const n = desdeNoche < hastaNoche ? dias(desdeNoche, hastaNoche) : 0;
+      return { r, n, plata: r.noches > 0 ? (r.precio / r.noches) * n : 0 };
+    })
+    .filter((x) => x.n > 0);
   return CANALES.map((canal) => {
-    const delCanal = filas.filter((r) => canalDe(r) === canal);
+    const delCanal = filas.filter((x) => canalDe(x.r) === canal);
     return {
       canal,
       reservas: delCanal.length,
-      noches: delCanal.reduce((s, r) => s + r.noches, 0),
-      facturado: delCanal.reduce((s, r) => s + r.precio, 0),
+      noches: delCanal.reduce((s, x) => s + x.n, 0),
+      facturado: Math.round(delCanal.reduce((s, x) => s + x.plata, 0)),
     };
   });
 }
@@ -68,7 +78,10 @@ export function anticipacionPorTemporada(
 
 // "Reserva cabania1 - Pablo Garcia - 2 día(s) en cabania1" → "pablo garcia"
 // "Juan Insaurralde - cab2 90000" → "juan insaurralde"
-export function nombreHuesped(titulo: string): string {
+export const nombreHuesped = (titulo: string) => nombreVisible(titulo).toLowerCase();
+
+// Lo mismo, con sus mayúsculas, para mostrar. El título completo sigue guardado en la reserva.
+export function nombreVisible(titulo: string): string {
   let t = titulo.trim();
   if (/^closed\b/i.test(t) || /not available/i.test(t)) return '';
   t = t.replace(/^reserva cabania\d*\s*-\s*/i, '');
@@ -76,8 +89,7 @@ export function nombreHuesped(titulo: string): string {
   return t
     .replace(/\d+/g, '')
     .replace(/\s+/g, ' ')
-    .trim()
-    .toLowerCase();
+    .trim();
 }
 
 export function huespedesQueVuelven(

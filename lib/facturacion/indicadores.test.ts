@@ -153,3 +153,11 @@ describe('ocupación según el filtro', () => {
     expect(o.meses.map((m) => [m.mes, m.cabana1])).toEqual([['2027-03-08', 42.9], ['2027-03-15', 0]]);
   });
 });
+
+describe('nochesLibres con el calendario en vivo', () => {
+  it('descuenta también las noches ocupadas en vivo', () => {
+    const libres = nochesLibres([], '2027-03-01', 3, { cabana1: ['2027-03-02'] });
+    expect(libres.cabana1).toEqual(['2027-03-01', '2027-03-03']);
+    expect(libres.cabana2).toHaveLength(3);
+  });
+});

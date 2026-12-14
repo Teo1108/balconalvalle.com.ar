@@ -70,7 +70,7 @@ describe('herramientas', () => {
   it('facturacion devuelve totales del período', async () => {
     const r = resultado(await llamar('tools/call', { name: 'facturacion', arguments: { desde: '2027-03-01', hasta: '2027-03-31' } }));
     // Ana tiene Monto (USD) y precio de Tarifas: cuenta en pesos.
-    expect(r.totales).toEqual({ realizado: 79900, aprox: 159800 + 159800, cobrado: 0, saldoPendiente: 0, realizadoUsd: 0, aproxUsd: 0, cobradoUsd: 0, saldoPendienteUsd: 0 });
+    expect(r.totales).toEqual({ realizado: 79900, aprox: 159800 + 159800, cobrado: 0, saldoPendiente: 399500, realizadoUsd: 0, aproxUsd: 0, cobradoUsd: 0, saldoPendienteUsd: 0 });
   });
 
   it('facturacion filtra por cabaña', async () => {
