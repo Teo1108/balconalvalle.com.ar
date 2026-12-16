@@ -131,10 +131,10 @@ export default function SecuenciaScroll({
   return (
     // Alto de la sección = cuánto scroll dura la secuencia.
     <section ref={seccionRef} className="relative" style={{ height: `${Math.min(1400, Math.max(300, cuadros * 8))}vh` }}>
-      <div className="sticky top-0 flex h-screen flex-col justify-center gap-4 overflow-hidden px-4 py-5 md:px-12">
+      <div className="sticky top-0 flex h-screen flex-col justify-center gap-4 overflow-hidden px-4 py-5 md:px-12 acostado:gap-1 acostado:px-4 acostado:py-2">
         {/* Logo al medio; el título a la izquierda en la misma fila. */}
         {encabezado && (
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center">
+        <div className="grid grid-cols-[1fr_auto_1fr] items-center acostado:hidden">
           <h2 className="text-xl font-semibold tracking-tight text-valle-dark md:text-3xl">{titulo}</h2>
           <Link href="/" aria-label="Volver al inicio">
           <NextImage
@@ -154,10 +154,15 @@ export default function SecuenciaScroll({
         {/* El recuadro tiene la misma proporción que los cuadros, así la imagen
             lo llena justo; se achica para entrar en el alto de la pantalla. */}
         <div
-          className="self-center rounded-3xl bg-valle-sand p-2.5 shadow-[0_10px_30px_-12px_rgba(44,24,16,0.45)] md:p-3.5"
-          style={{ width: `min(100%, calc((100svh - ${(encabezado ? 10.5 : 6) + (tramos.length ? 5 : 0)}rem) * ${proporcion}))` }}
+          // --reserva: alto que se aparta para encabezado y barra. Con el celular
+          // acostado se ocultan casi todo, así la imagen ocupa la pantalla.
+          className="self-center rounded-3xl bg-valle-sand p-2.5 shadow-[0_10px_30px_-12px_rgba(44,24,16,0.45)] [--reserva:var(--reserva-normal)] md:p-3.5 acostado:rounded-2xl acostado:p-1.5 acostado:[--reserva:4.5rem]"
+          style={{
+            ['--reserva-normal' as string]: `${(encabezado ? 10.5 : 6) + (tramos.length ? 5 : 0)}rem`,
+            width: `min(100%, calc((100svh - var(--reserva)) * ${proporcion}))`,
+          }}
         >
-          <div className="relative overflow-hidden rounded-2xl bg-valle-cream" style={{ aspectRatio: proporcion }}>
+          <div className="relative overflow-hidden rounded-2xl bg-valle-cream acostado:rounded-xl" style={{ aspectRatio: proporcion }}>
             <canvas ref={canvasRef} className="h-full w-full" />
             {cargadas < cuadros && (
               <p className="absolute bottom-3 right-4 font-mono text-xs text-valle-dark/70">
@@ -170,7 +175,7 @@ export default function SecuenciaScroll({
         {tramos.length ? (
           <nav aria-label="Sectores del recorrido" className={`${cormorant.className} mx-auto w-full max-w-5xl`}>
             {/* Nombre del sector actual, grande y en cursiva. */}
-            <div className="relative h-9 text-center md:h-10">
+            <div className="relative h-9 text-center md:h-10 acostado:h-6">
               <AnimatePresence mode="wait">
                 <motion.p
                   key={sectorActual}
@@ -178,13 +183,13 @@ export default function SecuenciaScroll({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -6 }}
                   transition={{ duration: 0.25 }}
-                  className="text-2xl italic text-valle-dark md:text-3xl"
+                  className="text-2xl italic text-valle-dark md:text-3xl acostado:text-lg"
                 >
                   {tramos[sectorActual].nombre}
                 </motion.p>
               </AnimatePresence>
             </div>
-            <div className="mt-1 flex gap-2">
+            <div className="mt-1 flex gap-2 acostado:mt-0">
               {tramos.map((t, k) => (
                 <TramoBarra
                   key={t.nombre}
@@ -237,7 +242,7 @@ function TramoBarra({
         <motion.span className="block h-full bg-valle-brown" style={{ width: ancho }} />
       </span>
       <span
-        className={`hidden truncate text-[13px] uppercase tracking-[0.18em] transition-colors md:block ${
+        className={`hidden truncate text-[13px] uppercase tracking-[0.18em] transition-colors md:block acostado:hidden ${
           activo ? 'font-medium text-valle-brown' : 'text-valle-dark/45 group-hover:text-valle-dark/80'
         }`}
       >

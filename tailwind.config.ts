@@ -8,6 +8,10 @@ const config: Config = {
   ],
   theme: {
     extend: {
+      screens: {
+        // Celular acostado: pantalla baja y apaisada.
+        acostado: { raw: '(orientation: landscape) and (max-height: 500px)' },
+      },
       colors: {
         'valle-brown': '#7A2B1E',
         'valle-sand':  '#D4B896',

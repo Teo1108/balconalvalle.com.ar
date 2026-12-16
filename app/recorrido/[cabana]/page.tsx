@@ -71,7 +71,7 @@ export default function RecorridoPage({ params }: { params: { cabana: string } }
       ))}
       <Link
         href="/#cabanas"
-        className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-valle-brown px-5 py-3 font-semibold text-white shadow-lg transition-colors hover:bg-valle-dark"
+        className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-full bg-valle-brown px-5 py-3 font-semibold text-white shadow-lg transition-colors hover:bg-valle-dark acostado:bottom-3 acostado:right-3 acostado:px-3 acostado:py-1.5 acostado:text-sm"
       >
         <ArrowLeft size={18} />
         Volver
