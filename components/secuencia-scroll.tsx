@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import NextImage from 'next/image';
 import Link from 'next/link';
 import { Cormorant_Garamond } from 'next/font/google';
-import { AnimatePresence, motion, useMotionValueEvent, useScroll, useTransform, type MotionValue } from 'framer-motion';
+import { motion, useMotionValueEvent, useScroll, useTransform, type MotionValue } from 'framer-motion';
 
 const cormorant = Cormorant_Garamond({ subsets: ['latin'], weight: ['400', '500'], style: ['normal', 'italic'] });
 
@@ -130,7 +130,7 @@ export default function SecuenciaScroll({
 
   return (
     // Alto de la sección = cuánto scroll dura la secuencia.
-    <section ref={seccionRef} className="relative" style={{ height: `${Math.min(1400, Math.max(300, cuadros * 8))}vh` }}>
+    <section ref={seccionRef} className="relative" style={{ height: `${Math.min(2100, Math.max(300, cuadros * 8))}vh` }}>
       <div className="sticky top-0 flex h-screen flex-col justify-center gap-4 overflow-hidden px-4 py-5 md:px-12 acostado:gap-1 acostado:px-4 acostado:py-2">
         {/* Logo al medio; el título a la izquierda en la misma fila. */}
         {encabezado && (
@@ -174,20 +174,18 @@ export default function SecuenciaScroll({
 
         {tramos.length ? (
           <nav aria-label="Sectores del recorrido" className={`${cormorant.className} mx-auto w-full max-w-5xl`}>
-            {/* Nombre del sector actual, grande y en cursiva. */}
+            {/* Nombre del sector actual, grande y en cursiva. Sin animación de salida: al saltar
+                varios sectores seguidos AnimatePresence dejaba trabado un nombre viejo. */}
             <div className="relative h-9 text-center md:h-10 acostado:h-6">
-              <AnimatePresence mode="wait">
-                <motion.p
-                  key={sectorActual}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -6 }}
-                  transition={{ duration: 0.25 }}
-                  className="text-2xl italic text-valle-dark md:text-3xl acostado:text-lg"
-                >
-                  {tramos[sectorActual].nombre}
-                </motion.p>
-              </AnimatePresence>
+              <motion.p
+                key={sectorActual}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.25 }}
+                className="text-2xl italic text-valle-dark md:text-3xl acostado:text-lg"
+              >
+                {tramos[sectorActual].nombre}
+              </motion.p>
             </div>
             <div className="mt-1 flex gap-2 acostado:mt-0">
               {tramos.map((t, k) => (

@@ -43,6 +43,7 @@ yarn-error.log*
 /public/images/cabania2/*
 !/public/images/cabania2/secuencia/
 !/public/images/cabania2/interior3/
+!/public/images/cabania2/habitacion/
 
 # vercel
 .vercel
