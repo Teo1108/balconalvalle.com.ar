@@ -43,7 +43,7 @@ export default function EllieHeroPanel() {
   };
 
   return (
-    <div className="bg-ellie-surface-container-lowest rounded-2xl shadow-2xl border border-ellie-outline-variant/30 flex flex-col w-full max-w-md h-[30rem] overflow-hidden">
+    <div data-clarity-mask="true" className="bg-ellie-surface-container-lowest rounded-2xl shadow-2xl border border-ellie-outline-variant/30 flex flex-col w-full max-w-md h-[30rem] overflow-hidden">
       <div className="bg-ellie-primary-container px-6 py-4 flex items-center gap-3">
         <div className="w-8 h-8 rounded-full bg-ellie-surface-container-highest flex items-center justify-center">
           <Bot size={18} className="text-ellie-primary-container" />

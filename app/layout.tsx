@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
+import Medicion from '@/components/medicion';
 import {
   LODGING_SCHEMA,
   ORGANIZATION_SCHEMA,
@@ -61,7 +62,10 @@ export default function RootLayout({
           />
         ))}
       </head>
-      <body className={inter.className}>{children}</body>
+      <body className={inter.className}>
+        {children}
+        <Medicion />
+      </body>
     </html>
   );
 }

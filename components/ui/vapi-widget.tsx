@@ -111,7 +111,7 @@ export default function VapiWidget() {
       )}
 
       {isOpen && (mode === 'voice' || mode === 'chat') && (
-        <div className="bg-white rounded-2xl shadow-2xl flex flex-col w-80 h-96 md:w-[420px] md:h-[600px] overflow-hidden">
+        <div data-clarity-mask="true" className="bg-white rounded-2xl shadow-2xl flex flex-col w-80 h-96 md:w-[420px] md:h-[600px] overflow-hidden">
           <div className="bg-valle-brown text-white p-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="text-lg">🤖</span>

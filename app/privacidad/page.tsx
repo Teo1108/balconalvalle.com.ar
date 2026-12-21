@@ -8,7 +8,7 @@ export const metadata: Metadata = {
   alternates: { canonical: 'https://balconalvalle.com.ar/privacidad' },
 };
 
-const UPDATED = '14/10/2026';
+const UPDATED = '20/12/2026';
 const CONTACT_EMAIL = 'fbalda@gmail.com';
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
@@ -56,6 +56,10 @@ export default function PrivacidadPage() {
               comparte Meta para poder responderte.
             </li>
             <li>Datos técnicos básicos, como la dirección IP, para evitar abusos del servicio.</li>
+            <li>
+              Cómo se usa el sitio (páginas visitadas, clics y desplazamiento), mediante cookies y
+              tecnologías similares. El contenido del chat con Ellie se oculta en esas mediciones.
+            </li>
           </ul>
         </Section>
 
@@ -81,6 +85,8 @@ export default function PrivacidadPage() {
             <li>n8n: automatización que conecta estos servicios.</li>
             <li>Meta (Instagram y Facebook Messenger): cuando nos escribís por esos canales.</li>
             <li>Booking.com: sincronización de la disponibilidad de las cabañas.</li>
+            <li>Microsoft Clarity: estadísticas y grabaciones anónimas del uso del sitio.</li>
+            <li>Google Analytics: estadísticas de visitas y de cómo se llega al sitio.</li>
             <li>Vercel: alojamiento de este sitio web.</li>
           </ul>
           <p>
