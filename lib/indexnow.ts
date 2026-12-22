@@ -6,7 +6,7 @@ const HOST = 'balconalvalle.com.ar';
 const BASE_URL = `https://${HOST}`;
 export const INDEXNOW_KEY = 'd219efe42cf7c2357037a20db30a328e';
 
-const URLS = ['/', '/ellie', '/calendario', '/privacidad', '/llms.txt'].map(
+const URLS = ['/', '/cabana-1', '/ellie', '/calendario', '/privacidad', '/llms.txt'].map(
   (path) => `${BASE_URL}${path === '/' ? '' : path}`
 );
 

@@ -13,9 +13,13 @@ type Cabin = {
   capacity: number;
   beds: number;
   sofaBeds?: number;
+  /** Detalle de camas, si hace falta más que la cantidad. */
+  camas?: string;
   amenities: string[];
   underConstruction?: boolean;
   recorrido?: string;
+  /** Página propia de la cabaña. */
+  pagina?: string;
 };
 
 export const CABINS: Cabin[] = [
@@ -29,8 +33,10 @@ export const CABINS: Cabin[] = [
       'https://res.cloudinary.com/davjgtfy0/image/upload/f_auto,q_auto/v1790522232/cab1-principal.jpg',
     alt: 'Cabaña 1 en Valle Grande, San Rafael - vista exterior',
     recorrido: '/recorrido/cabana-1',
+    pagina: '/cabana-1',
     capacity: 3,
-    beds: 3,
+    beds: 2,
+    camas: '1 matrimonial + 1 individual',
     amenities: ['Wi-Fi', 'Aire frio/calor', 'Cocina equipada', 'Parrilla', 'Ropa de cama y toallas', 'Cochera', 'Terraza', 'Vista a la montaña'],
   },
   {
@@ -44,7 +50,8 @@ export const CABINS: Cabin[] = [
     alt: 'Cabaña 2 en Valle Grande, San Rafael - vista exterior',
     recorrido: '/recorrido/cabana-2',
     capacity: 4,
-    beds: 4,
+    beds: 3,
+    camas: '1 matrimonial + 2 individuales',
     amenities: ['Wi-Fi', 'Aire frio/calor', 'Cocina equipada', 'Parrilla', 'Ropa de cama y toallas', 'Cochera', 'Terraza', 'Vista a la montaña'],
   },
   {
@@ -113,15 +120,15 @@ export default function CabinsSection() {
                 <h3 className="text-2xl font-bold text-valle-dark mb-3">
                   {cabin.name}
                 </h3>
-                <div className="flex gap-4 mb-4 text-sm">
+                <div className="flex flex-wrap gap-x-4 gap-y-1 mb-4 text-sm">
                   <span className="flex items-center gap-1 text-valle-dark/70">
                     <Users size={15} />
                     {cabin.capacity} personas
                   </span>
                   <span className="flex items-center gap-1 text-valle-dark/70">
                     <Bed size={15} />
-                    {cabin.beds} {cabin.beds === 1 ? 'cama' : 'camas'}
-                    {cabin.sofaBeds
+                    {cabin.camas ?? `${cabin.beds} ${cabin.beds === 1 ? 'cama' : 'camas'}`}
+                    {cabin.sofaBeds && !cabin.camas
                       ? ` + ${cabin.sofaBeds} ${cabin.sofaBeds === 1 ? 'sofá cama' : 'sofás cama'}`
                       : ''}
                   </span>
@@ -140,6 +147,14 @@ export default function CabinsSection() {
                     );
                   })}
                 </ul>
+                {cabin.pagina && (
+                  <Link
+                    href={cabin.pagina}
+                    className="mb-4 text-center font-semibold text-valle-brown underline underline-offset-4 hover:text-valle-dark"
+                  >
+                    Conocé la {cabin.name}
+                  </Link>
+                )}
                 {cabin.recorrido && (
                   <Link
                     href={cabin.recorrido}

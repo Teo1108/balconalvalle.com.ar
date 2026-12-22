@@ -20,6 +20,12 @@ interface ScrollExpandMediaProps {
   date?: string;
   scrollToExpand?: string;
   textBlend?: boolean;
+  bgAlt?: string;
+  mediaAlt?: string;
+  /** En el celular muestra el fondo entero, arriba, en vez de recortarlo para llenar la pantalla. */
+  bgEnteroEnCelular?: boolean;
+  /** Título en blanco liso y foto central casi sin oscurecer. */
+  claro?: boolean;
   children?: ReactNode;
 }
 
@@ -32,6 +38,10 @@ const ScrollExpandMedia = ({
   date,
   scrollToExpand,
   textBlend,
+  bgAlt = 'Background',
+  mediaAlt,
+  bgEnteroEnCelular,
+  claro,
   children,
 }: ScrollExpandMediaProps) => {
   const [scrollProgress, setScrollProgress] = useState<number>(0);
@@ -174,6 +184,9 @@ const ScrollExpandMedia = ({
   const mediaHeight = 400 + scrollProgress * (isMobileState ? 200 : 400);
   const textTranslateX = scrollProgress * (isMobileState ? 180 : 150);
 
+  const colorTitulo = claro ? 'text-white [text-shadow:0_2px_14px_rgba(0,0,0,0.75)]' : 'text-blue-200';
+  const colorBajada = claro ? 'md:text-white md:[text-shadow:0_1px_8px_rgba(0,0,0,0.9)]' : 'md:text-blue-200';
+
   const firstWord = title ? title.split(' ')[0] : '';
   const restOfTitle = title ? title.split(' ').slice(1).join(' ') : '';
 
@@ -192,14 +205,13 @@ const ScrollExpandMedia = ({
           >
             <Image
               src={bgImageSrc}
-              alt='Background'
+              alt={bgAlt}
               width={1920}
               height={1080}
-              className='w-screen h-screen'
-              style={{ objectFit: 'cover', objectPosition: 'center' }}
+              className={`w-screen object-cover object-center ${bgEnteroEnCelular ? 'h-auto md:h-screen' : 'h-screen'}`}
               priority
             />
-            <div className='absolute inset-0 bg-black/10' />
+            <div className={`absolute inset-0 bg-black/10 ${bgEnteroEnCelular ? 'hidden md:block' : ''}`} />
           </motion.div>
 
           <div className='container mx-auto flex flex-col items-center justify-start relative z-10'>
@@ -270,15 +282,15 @@ const ScrollExpandMedia = ({
                   <div className='relative w-full h-full'>
                     <Image
                       src={mediaSrc}
-                      alt={title || 'Media content'}
+                      alt={mediaAlt || title || 'Media content'}
                       width={1280}
                       height={720}
                       className='w-full h-full object-cover rounded-xl'
                     />
                     <motion.div
                       className='absolute inset-0 bg-black/50 rounded-xl'
-                      initial={{ opacity: 0.7 }}
-                      animate={{ opacity: 0.7 - scrollProgress * 0.3 }}
+                      initial={{ opacity: claro ? 0.4 : 0.7 }}
+                      animate={{ opacity: claro ? 0.4 * (1 - scrollProgress) : 0.7 - scrollProgress * 0.3 }}
                       transition={{ duration: 0.2 }}
                     />
                   </div>
@@ -287,7 +299,7 @@ const ScrollExpandMedia = ({
                 <div className='flex flex-col items-center text-center relative z-10 mt-4 transition-none'>
                   {date && (
                     <p
-                      className='text-2xl text-blue-200'
+                      className={`text-2xl ${bgEnteroEnCelular ? `text-valle-dark ${colorBajada}` : 'text-blue-200'}`}
                       style={{ transform: `translateX(-${textTranslateX}vw)` }}
                     >
                       {date}
@@ -295,7 +307,7 @@ const ScrollExpandMedia = ({
                   )}
                   {scrollToExpand && (
                     <p
-                      className='text-blue-200 font-medium text-center'
+                      className={`font-medium text-center ${bgEnteroEnCelular ? `text-valle-dark ${colorBajada}` : 'text-blue-200'}`}
                       style={{ transform: `translateX(${textTranslateX}vw)` }}
                     >
                       {scrollToExpand}
@@ -310,13 +322,13 @@ const ScrollExpandMedia = ({
                 }`}
               >
                 <motion.span
-                  className='block text-4xl md:text-5xl lg:text-6xl font-bold text-blue-200 transition-none'
+                  className={`block text-4xl md:text-5xl lg:text-6xl font-bold transition-none ${colorTitulo}`}
                   style={{ transform: `translateX(-${textTranslateX}vw)` }}
                 >
                   {firstWord}
                 </motion.span>
                 <motion.span
-                  className='block text-4xl md:text-5xl lg:text-6xl font-bold text-center text-blue-200 transition-none'
+                  className={`block text-4xl md:text-5xl lg:text-6xl font-bold text-center transition-none ${colorTitulo}`}
                   style={{ transform: `translateX(${textTranslateX}vw)` }}
                 >
                   {restOfTitle}

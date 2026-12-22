@@ -14,7 +14,7 @@ function skipHero() {
   window.dispatchEvent(new CustomEvent('skipHeroExpansion'));
 }
 
-export default function Navbar() {
+export default function Navbar({ links = NAV_LINKS }: { links?: { label: string; href: string }[] }) {
   const [isOpen, setIsOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
@@ -38,7 +38,7 @@ export default function Navbar() {
         </a>
 
         <div className="hidden md:flex items-center gap-8">
-          {NAV_LINKS.map((link) => (
+          {links.map((link) => (
             <a
               key={link.href}
               href={link.href}
@@ -62,7 +62,7 @@ export default function Navbar() {
 
       {isOpen && (
         <div className="md:hidden bg-valle-cream/95 backdrop-blur-md px-4 py-4 flex flex-col gap-4">
-          {NAV_LINKS.map((link) => (
+          {links.map((link) => (
             <a
               key={link.href}
               href={link.href}

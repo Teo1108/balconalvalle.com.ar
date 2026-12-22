@@ -77,7 +77,7 @@ export const LODGING_SCHEMA = {
       },
       bed: {
         '@type': 'BedDetails',
-        numberOfBeds: cabin.beds,
+        numberOfBeds: cabin.beds + (cabin.sofaBeds ?? 0),
       },
       petsAllowed: true,
       amenityFeature: cabin.amenities.map((name) => ({
@@ -96,7 +96,7 @@ export const LODGING_SCHEMA = {
     'Parrilla individual',
     'Ropa de cama y toallas incluidas',
     'Vista a la montaña',
-    'Piscina de 4 x 6 metros y 2 metros de profundidad',
+    'Piscina de 3,5 x 6 metros y 2 metros de profundidad',
     'Acceso privado al Río Atuel desde el loteo (a 200 metros)',
   ].map((name) => ({
     '@type': 'LocationFeatureSpecification',

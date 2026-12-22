@@ -45,7 +45,7 @@ export default function AboutSection() {
           Estamos en plena zona turística del cañón, con actividades como
           rafting, tirolesa y trekking a minutos de la cabaña. El Río Atuel
           está a solo 200 metros, con acceso privado desde el loteo, y el
-          complejo tiene piscina de 4 x 6 metros.
+          complejo tiene piscina de 3,5 x 6 metros.
         </p>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-10">
           {FEATURES.map(({ icon: Icon, title, description }) => (

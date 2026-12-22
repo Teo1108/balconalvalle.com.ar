@@ -39,6 +39,7 @@ yarn-error.log*
 !/public/images/cabania1/
 /public/images/cabania1/*
 !/public/images/cabania1/secuencia/
+!/public/images/cabania1/fotos/
 !/public/images/cabania2/
 /public/images/cabania2/*
 !/public/images/cabania2/secuencia/

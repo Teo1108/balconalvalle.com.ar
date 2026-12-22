@@ -17,7 +17,7 @@ const FAQS = [
   {
     question: '¿Qué comodidades tienen las cabañas?',
     answer:
-      'Las cabañas cuentan con Wi-Fi, aire frío/calor, cocina equipada, parrilla individual, ropa de cama y toallas incluidas, cochera y terraza con vista a la montaña y al valle. Además, el complejo tiene piscina de 4 x 6 metros y 2 metros de profundidad.',
+      'Las cabañas cuentan con Wi-Fi, aire frío/calor, cocina equipada, parrilla individual, ropa de cama y toallas incluidas, cochera y terraza con vista a la montaña y al valle. Además, el complejo tiene piscina de 3,5 x 6 metros y 2 metros de profundidad.',
   },
   {
     question: '¿Aceptan mascotas?',
@@ -35,10 +35,10 @@ const FAQS = [
   },
 ];
 
-const FAQ_SCHEMA = {
+const faqSchema = (faqs: typeof FAQS) => ({
   '@context': 'https://schema.org',
   '@type': 'FAQPage',
-  mainEntity: FAQS.map(({ question, answer }) => ({
+  mainEntity: faqs.map(({ question, answer }) => ({
     '@type': 'Question',
     name: question,
     acceptedAnswer: {
@@ -46,21 +46,21 @@ const FAQ_SCHEMA = {
       text: answer,
     },
   })),
-};
+});
 
-export default function FaqSection() {
+export default function FaqSection({ faqs = FAQS }: { faqs?: typeof FAQS }) {
   return (
     <section id="preguntas-frecuentes" className="bg-valle-cream py-20 px-4">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(FAQ_SCHEMA) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema(faqs)) }}
       />
       <div className="container mx-auto max-w-3xl">
         <h2 className="text-4xl font-bold text-valle-dark text-center mb-12">
           Preguntas frecuentes
         </h2>
         <div className="space-y-4">
-          {FAQS.map(({ question, answer }) => (
+          {faqs.map(({ question, answer }) => (
             <details
               key={question}
               className="group rounded-2xl border border-valle-sand/30 bg-white/60 p-6 open:bg-white"
