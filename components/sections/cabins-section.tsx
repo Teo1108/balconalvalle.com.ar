@@ -49,6 +49,7 @@ export const CABINS: Cabin[] = [
       'https://res.cloudinary.com/davjgtfy0/image/upload/f_auto,q_auto/v1790522482/Gemini_Generated_Image_tm0wp9tm0wp9tm0w_yw5pec.jpg',
     alt: 'Cabaña 2 en Valle Grande, San Rafael - vista exterior',
     recorrido: '/recorrido/cabana-2',
+    pagina: '/cabana-2',
     capacity: 4,
     beds: 3,
     camas: '1 matrimonial + 2 individuales',

@@ -31,6 +31,7 @@ Sitio oficial: https://balconalvalle.com.ar
 
 - [Inicio — Cabañas en Valle Grande](https://balconalvalle.com.ar): cabañas, galería, ubicación, preguntas frecuentes y contacto.
 - [Cabaña 1](https://balconalvalle.com.ar/cabana-1): comodidades, precio según las fechas y consulta por WhatsApp.
+- [Cabaña 2](https://balconalvalle.com.ar/cabana-2): comodidades, precio según las fechas y consulta por WhatsApp.
 - [Disponibilidad](https://balconalvalle.com.ar/calendario): calendario de ocupación de las cabañas.
 - [Hablá con Ellie](https://balconalvalle.com.ar/ellie): recepcionista virtual por voz, disponible 24 horas, para consultar disponibilidad y reservar.
 - [Política de privacidad](https://balconalvalle.com.ar/privacidad)
