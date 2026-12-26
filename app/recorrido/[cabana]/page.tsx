@@ -24,12 +24,13 @@ const RECORRIDOS: Record<string, { titulo: string; tramos: Tramo[] }> = {
     titulo: 'Cabaña 2',
     tramos: [
       {
-        // Exterior (54), interior (6 videos de 53) y habitación (videos de 41, 41, 53 y 53).
+        // Exterior (54), interior (6 videos de 53), habitación (videos de 41, 41, 53 y 53) y baño (53 + 41 de un segundo video, cortado antes de que cambie la luz).
         titulo: 'Cabaña 2',
         partes: [
           { carpeta: '/images/cabania2/secuencia', cuadros: 54 },
           { carpeta: '/images/cabania2/interior3', cuadros: 318 },
           { carpeta: '/images/cabania2/habitacion', cuadros: 188 },
+          { carpeta: '/images/cabania2/bano', cuadros: 94 },
         ],
         proporcion: 832 / 480,
         sectores: [
@@ -41,6 +42,7 @@ const RECORRIDOS: Record<string, { titulo: string; tramos: Tramo[] }> = {
           { nombre: 'Cama rebatible', desde: 267 },
           { nombre: 'Sofá', desde: 320 },
           { nombre: 'Habitación', desde: 414 },
+          { nombre: 'Baño', desde: 630 },
         ],
       },
     ],
