@@ -5,6 +5,9 @@ on:
     - cron: '0 9 * * *' # todos los días 06:00 hora de Argentina (registra pre-reservas)
   workflow_dispatch:
 
+# Solo llama a la web: no necesita permisos sobre el repositorio.
+permissions: {}
+
 jobs:
   sync:
     runs-on: ubuntu-latest

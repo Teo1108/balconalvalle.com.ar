@@ -9,8 +9,8 @@ const N8N_CONFIRMAR_URL =
 export const dynamic = 'force-dynamic';
 
 export async function GET(req: NextRequest) {
-  const codigo = req.nextUrl.searchParams.get('codigo') ?? '';
-  const firma = req.nextUrl.searchParams.get('firma') ?? '';
+  const codigo = (req.nextUrl.searchParams.get('codigo') ?? '').slice(0, 100);
+  const firma = (req.nextUrl.searchParams.get('firma') ?? '').slice(0, 200);
   const url = `${N8N_CONFIRMAR_URL}?${new URLSearchParams({ codigo, firma })}`;
 
   try {
