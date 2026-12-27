@@ -18,7 +18,22 @@ type Tramo = {
 const RECORRIDOS: Record<string, { titulo: string; tramos: Tramo[] }> = {
   'cabana-1': {
     titulo: 'Cabaña 1',
-    tramos: [{ titulo: 'Cabaña 1', partes: [{ carpeta: '/images/cabania1/secuencia', cuadros: 51 }] }],
+    tramos: [
+      {
+        // Exterior (51), vuelta al frente (11: un cuadro del video + cuadros 1-10 del exterior) y llegada a la puerta (57).
+        titulo: 'Cabaña 1',
+        partes: [
+          { carpeta: '/images/cabania1/secuencia', cuadros: 51 },
+          { carpeta: '/images/cabania1/puente', cuadros: 11 },
+          { carpeta: '/images/cabania1/entrada', cuadros: 57 },
+        ],
+        proporcion: 832 / 480,
+        sectores: [
+          { nombre: 'Recorrido exterior', desde: 1 },
+          { nombre: 'Puerta de entrada', desde: 63 },
+        ],
+      },
+    ],
   },
   'cabana-2': {
     titulo: 'Cabaña 2',
