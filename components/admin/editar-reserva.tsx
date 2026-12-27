@@ -1,6 +1,7 @@
-// Botón "Modificar" de una reserva: personas, total (Monto ARS / USD), seña, recibido y notas.
+// Botón "Modificar" de una reserva: fechas, personas, total (Monto ARS / USD), seña, recibido y notas.
 import { Pencil } from 'lucide-react';
 import type { FilaReserva } from '@/lib/facturacion/sync';
+import CamposFechas from './campos-fechas';
 
 const campo = 'mt-0.5 block w-full rounded-lg border border-valle-sand/60 bg-white px-2 py-1 text-sm';
 
@@ -27,9 +28,10 @@ export default function EditarReserva({
       >
         <Pencil size={16} />
       </summary>
-      <form action={accion} className="absolute right-0 z-10 mt-2 w-60 space-y-2 rounded-xl bg-valle-cream p-3 text-xs text-valle-dark shadow-lg ring-1 ring-valle-sand/60">
+      <form action={accion} className="mt-2 w-60 space-y-2 rounded-xl bg-valle-cream p-3 text-xs text-valle-dark shadow-lg ring-1 ring-valle-sand/60">
         <input type="hidden" name="id" value={r.id} />
         <input type="hidden" name="volver" value={volver} />
+        <CamposFechas key={`${r.checkIn}-${r.checkOut}`} checkIn={r.checkIn} checkOut={r.checkOut} className={campo} />
         <label className="block">
           Personas
           <input name="personas" type="text" inputMode="numeric" pattern="[0-9]+" title="Solo números, sin puntos ni comas. Ej: 30000" autoComplete="off" defaultValue={r.personas ?? ''} className={campo} />

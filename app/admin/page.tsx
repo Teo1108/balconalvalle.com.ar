@@ -241,6 +241,8 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
               ? 'No se pudo marcar la reserva como pagada.'
               : searchParams.error === 'borrar-recibo'
                 ? 'No se pudo borrar el recibo.'
+              : searchParams.error === 'fechas'
+                ? 'No se modificó la reserva: el check-out tiene que ser posterior al check-in.'
               : searchParams.error === 'modificar'
                 ? 'No se pudo modificar la reserva: revisá que los números sean válidos.'
               : 'No se pudo emitir el recibo: revisá el monto y la fecha.'}
@@ -746,6 +748,7 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                 <th className="pr-3">Recibido</th>
                 <th className="pr-3">Notas del calendario</th>
                 <th>Seña</th>
+                <th />
               </tr>
             </thead>
             <tbody>
@@ -776,11 +779,14 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
                       </FormConfirmar>
                     )}
                   </td>
+                  <td className="py-1">
+                    <EditarReserva r={r} sena={senaDe(r.uid)} recibido={recibidoPorReserva(r.uid)} volver={urlTab('recibos')} accion={modificarReserva} />
+                  </td>
                 </tr>
               ))}
               {proximas.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="py-6 text-center text-valle-dark/60">No hay reservas para cobrar.</td>
+                  <td colSpan={8} className="py-6 text-center text-valle-dark/60">No hay reservas para cobrar.</td>
                 </tr>
               )}
             </tbody>

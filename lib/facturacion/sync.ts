@@ -26,6 +26,7 @@ export type FilaReserva = {
   pagada?: boolean; // marcada como pagada desde /admin (la sync no la toca)
   precioEstimado?: boolean; // precio en pesos estimado con el dólar de hoy (no se guarda)
   personas?: number; // cargado desde /admin (la sync no lo toca)
+  fechasManuales?: boolean; // fechas cambiadas desde /admin: la sync no las pisa
 };
 
 function desdeEvento(e: EventoCabana, tarifas: Tarifa[], hoy: string): FilaReserva {
@@ -72,18 +73,42 @@ function notaVigente(guardada?: string, calendario?: string): string | undefined
   return guardada?.includes(calendario) ? guardada : calendario;
 }
 
+// Booking y Despegar recortan las estadías en curso: el evento pasa a empezar "hoy" y
+// podría venir con otro UID. Se le devuelve el UID y el check-in ya guardados.
+function restaurarRecortadas(eventos: EventoCabana[], existentes: FilaReserva[], hoy: string): EventoCabana[] {
+  const uids = new Set(eventos.map((e) => e.uid));
+  return eventos.map((e) => {
+    if (e.origen === 'Google' || e.start > hoy || e.end <= hoy) return e;
+    const enCurso = existentes.filter(
+      (f) => f.estado === 'Futura' && f.origen === e.origen && f.cabana === e.cabana && f.checkIn < e.start && f.checkOut > hoy,
+    );
+    const fila =
+      enCurso.find((f) => f.uid === e.uid) ??
+      (existentes.some((f) => f.uid === e.uid) ? undefined : enCurso.find((f) => !uids.has(f.uid) && f.checkOut === e.end));
+    return fila ? { ...e, uid: fila.uid, start: fila.checkIn } : e;
+  });
+}
+
 // Con historial: también carga las estadías ya terminadas (como Realizada).
 // Se usa una sola vez para traer el pasado de los calendarios.
 export function planificarSync(
   existentes: FilaReserva[],
-  eventos: EventoCabana[],
+  eventosLeidos: EventoCabana[],
   hoy: string,
   tarifas: Tarifa[],
   cabanasFallidas: CabinId[],
   opciones: { historial?: boolean } = {},
 ): { crear: FilaReserva[]; actualizar: FilaReserva[] } {
+  const eventos = restaurarRecortadas(eventosLeidos, existentes, hoy);
+  // Fechas cambiadas desde /admin: el evento se trata como si tuviera esas fechas.
+  const manuales = new Map(existentes.filter((f) => f.fechasManuales).map((f) => [f.uid, f] as const));
+  const originales = new Map(eventos.map((e) => [e.uid, e] as const));
   const vigentes = new Map(
     eventos
+      .map((e) => {
+        const m = manuales.get(e.uid);
+        return m ? { ...e, start: m.checkIn, end: m.checkOut } : e;
+      })
       .filter((e) => (opciones.historial || e.end > hoy) && !esBloqueoLargo(e) && e.start >= FECHA_MINIMA && !esReunion(e))
       .map((e) => [e.uid, desdeEvento(e, tarifas, hoy)] as const),
   );
@@ -106,12 +131,19 @@ export function planificarSync(
     const delCalendario = vigentes.get(fila.uid);
     if (delCalendario) {
       // Booking y Despegar no traen nombre: se conserva el que se completó (mail de llegadas o a mano).
-      const nueva = { ...delCalendario, huesped: delCalendario.huesped || fila.huesped };
+      const nueva: FilaReserva = { ...delCalendario, huesped: delCalendario.huesped || fila.huesped };
       const nota = notaVigente(fila.descripcion, delCalendario.descripcion);
       if (nota) nueva.descripcion = nota;
-      if (CAMPOS_COMPARADOS.some((k) => fila[k] !== nueva[k])) aActualizar.push({ ...nueva, id: fila.id });
+      // El calendario ya dice lo mismo: deja de ser una fecha a mano y vuelve a mandar el calendario.
+      const original = originales.get(fila.uid);
+      const coincide = !!fila.fechasManuales && original?.start === fila.checkIn && original?.end === fila.checkOut;
+      if (coincide) nueva.fechasManuales = false;
+      if (coincide || CAMPOS_COMPARADOS.some((k) => fila[k] !== nueva[k])) aActualizar.push({ ...nueva, id: fila.id });
     } else if (fila.checkOut <= hoy) {
       aActualizar.push({ ...fila, estado: 'Realizada' });
+    } else if (fila.fechasManuales && fila.checkIn <= hoy) {
+      // Estadía alargada a mano y en curso: el evento original ya terminó, no es una cancelación.
+      continue;
     } else if (!cabanasFallidas.includes(fila.cabana)) {
       aActualizar.push({ ...fila, estado: 'Cancelada' });
     }
@@ -142,6 +174,7 @@ export function filaDesdeAirtable(r: { id: string; fields: CamposReserva }): Fil
     ...(typeof f['Monto (USD)'] === 'number' ? { montoUsd: f['Monto (USD)'] } : {}),
     ...(f.Pagada === true ? { pagada: true } : {}),
     ...(typeof f.Personas === 'number' ? { personas: f.Personas } : {}),
+    ...(f['Fechas a mano'] === true ? { fechasManuales: true } : {}),
   };
 }
 
@@ -159,6 +192,7 @@ function aCampos(f: FilaReserva, ahora: string): CamposReserva {
     'Última sincronización': ahora,
     ...(f.creada ? { Creada: f.creada } : {}),
     'Descripción': f.descripcion ?? '',
+    ...(f.fechasManuales === false ? { 'Fechas a mano': false } : {}),
   };
 }
 

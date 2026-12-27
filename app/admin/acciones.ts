@@ -4,12 +4,14 @@ import { revalidateTag } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { COOKIE_SESION, sesionValida } from '@/lib/admin-auth';
+import { COOKIE_CHAT } from '@/lib/aviso-ellie';
 import { actualizar, borrar, crear, listar, TABLAS } from '@/lib/facturacion/airtable';
 import { parsearCsvBooking, planificarImportBooking, type ReservaConNumero } from '@/lib/facturacion/booking-csv';
 import { CABIN_IDS, CABINS, todayAR } from '@/lib/disponibilidad';
 import { leerRecibos, planRecibido, planSena, saldoDeReserva, siguienteNumero } from '@/lib/facturacion/recibos';
 import { conPrecioDeNota } from '@/lib/facturacion/precio-nota';
-import { ejecutarSync, filaDesdeAirtable, guardarTarifas, leerReservas } from '@/lib/facturacion/sync';
+import { cambioDeFechas, fechasValidas } from '@/lib/facturacion/cambio-fechas';
+import { ejecutarSync, filaDesdeAirtable, guardarTarifas, leerReservas, leerTarifas } from '@/lib/facturacion/sync';
 import { tarifasDelFormulario } from '@/lib/facturacion/tarifas';
 import { candidatasUsd, cotizacionValida, pesosDeUsd } from '@/lib/facturacion/convertir-usd';
 import { cotizacionDelDia, indicePorFecha, leerSerieDolarOficial, type CotizacionUsada } from '@/lib/facturacion/dolar-historico';
@@ -163,7 +165,7 @@ export async function marcarSaldada(form: FormData) {
   redirect(volver);
 }
 
-// Modificar una reserva desde /admin: personas, total (Monto ARS / USD) y seña.
+// Modificar una reserva desde /admin: fechas (recalcula las noches), personas, total (Monto ARS / USD) y seña.
 // Campo vacío: personas y montos se borran (vuelve a nota/tarifa); seña y recibido no se tocan.
 export async function modificarReserva(form: FormData) {
   await exigirSesion();
@@ -185,6 +187,14 @@ export async function modificarReserva(form: FormData) {
     redirect(`${volver}&error=modificar`);
   }
 
+  const checkIn = String(form.get('checkIn') ?? '');
+  const checkOut = String(form.get('checkOut') ?? '');
+  if (!fechasValidas(checkIn, checkOut)) redirect(`${volver}&error=fechas`);
+  const actual = (await leerReservas()).find((r) => r.id === id);
+  if (!actual) redirect(`${volver}&error=modificar`);
+  const cambiaron = checkIn !== actual.checkIn || checkOut !== actual.checkOut;
+  const fechas = cambiaron ? cambioDeFechas(actual, checkIn, checkOut, todayAR(), await leerTarifas()) : null;
+
   const notas = form.get('notas');
   await actualizar(TABLAS.reservas, [{
     id,
@@ -192,6 +202,16 @@ export async function modificarReserva(form: FormData) {
       Personas: personas,
       'Monto (ARS)': totalArs,
       'Monto (USD)': totalUsd,
+      ...(fechas
+        ? {
+            'Check-in': fechas.checkIn,
+            'Check-out': fechas.checkOut,
+            Noches: fechas.noches,
+            'Precio aprox (ARS)': fechas.precio,
+            Estado: fechas.estado,
+            'Fechas a mano': true, // para que la sincronización no las pise
+          }
+        : {}),
       ...(notas !== null ? { 'Descripción': String(notas).trim() } : {}),
     },
   }]);
@@ -302,7 +322,7 @@ export async function eliminarOferta(id: string): Promise<{ error: string } | { 
 
 export async function salir() {
   cookies().delete({ name: COOKIE_SESION, path: '/admin' });
-  cookies().delete({ name: COOKIE_SESION, path: '/api/chat' });
+  cookies().delete({ name: COOKIE_CHAT, path: '/api/chat' });
   redirect('/admin/login');
 }
 
