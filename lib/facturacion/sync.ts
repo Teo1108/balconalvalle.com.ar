@@ -1,7 +1,7 @@
 // Sincronización semanal: calendarios de las cabañas → tabla "Reservas calendario".
 import type { CabinId } from '@/lib/disponibilidad';
 import { todayAR } from '@/lib/disponibilidad';
-import { actualizar, crear, listar, TABLAS } from './airtable';
+import { actualizar, crear, listar, TABLAS, type CacheLectura } from './airtable';
 import { sincronizarPreReservas } from './datos-analisis';
 import { leerEventosCabanas, type EventoCabana, type Origen } from './eventos';
 import { camposTarifa, noches, precioEstadia, tarifaDesdeAirtable, type Tarifa } from './tarifas';
@@ -162,8 +162,8 @@ function aCampos(f: FilaReserva, ahora: string): CamposReserva {
   };
 }
 
-export async function leerTarifas(): Promise<Tarifa[]> {
-  return (await listar<Record<string, unknown>>(TABLAS.tarifas)).map((r) => tarifaDesdeAirtable(r.fields));
+export async function leerTarifas(cache?: CacheLectura): Promise<Tarifa[]> {
+  return (await listar<Record<string, unknown>>(TABLAS.tarifas, cache)).map((r) => tarifaDesdeAirtable(r.fields));
 }
 
 // Guarda las 3 temporadas en Tarifas: actualiza la fila de cada temporada y

@@ -2,7 +2,9 @@ import type { ElementType } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { Users, Bed, Wifi, Flame, MessageCircle, Check, Construction, Play, Ruler, Waves } from 'lucide-react';
+import OfertaRelampago from '@/components/sections/oferta-relampago';
 import { whatsappUrl } from '@/lib/config';
+import type { Oferta } from '@/lib/ofertas';
 
 type Cabin = {
   name: string;
@@ -74,7 +76,7 @@ const AMENITY_ICONS: Record<string, ElementType> = {
   Estufa: Flame,
 };
 
-export default function CabinsSection() {
+export default function CabinsSection({ ofertas }: { ofertas: Oferta[] }) {
   return (
     <section id="cabanas" className="bg-valle-cream py-20 px-4">
       <div className="container mx-auto max-w-6xl">
@@ -148,14 +150,9 @@ export default function CabinsSection() {
                     );
                   })}
                 </ul>
-                {cabin.pagina && (
-                  <Link
-                    href={cabin.pagina}
-                    className="mb-4 text-center font-semibold text-valle-brown underline underline-offset-4 hover:text-valle-dark"
-                  >
-                    Conocé la {cabin.name}
-                  </Link>
-                )}
+                {ofertas.filter((o) => o.cabana === cabin.name).map((o) => (
+                  <OfertaRelampago key={o.desde} oferta={o} />
+                ))}
                 {cabin.recorrido && (
                   <Link
                     href={cabin.recorrido}

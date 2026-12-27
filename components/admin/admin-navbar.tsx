@@ -23,6 +23,7 @@ import {
   Coins,
   Wallet,
   X,
+  Zap,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -68,6 +69,7 @@ const GRUPOS: Array<{ id: string; label: string; items: Item[] }> = [
       { id: 'booking', descripcion: 'Subir el CSV mensual de Booking', icono: Upload },
       { id: 'convertir', descripcion: 'Pasar a pesos las reservas cobradas en dólares', icono: Coins },
       { id: 'precios', descripcion: 'Precio por noche y meses de cada temporada', icono: Tag },
+      { id: 'relampago', descripcion: 'Noches sin vender con descuento en la portada', icono: Zap },
     ],
   },
   {

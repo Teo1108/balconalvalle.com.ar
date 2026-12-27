@@ -1,5 +1,6 @@
 import { MessageCircle } from 'lucide-react';
 import { FaInstagram, FaFacebook } from 'react-icons/fa';
+import { CABINS } from '@/components/sections/cabins-section';
 import { SITE_CONFIG, whatsappUrl } from '@/lib/config';
 
 export default function ContactSection() {
@@ -42,6 +43,13 @@ export default function ContactSection() {
           </a>
         </div>
 
+        <p className="mb-3 flex justify-center gap-6 text-sm text-valle-sand/60">
+          {CABINS.filter((c) => c.pagina).map((c) => (
+            <a key={c.name} href={c.pagina} className="underline hover:text-valle-sand">
+              Conocé la {c.name}
+            </a>
+          ))}
+        </p>
         <p className="text-valle-sand/60 text-sm">
           © 2026 Balcon al Valle Grande. Todos los derechos reservados.
           {' · '}

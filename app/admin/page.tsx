@@ -28,6 +28,8 @@ import { leerGastos, leerRegistroPreReservas } from '@/lib/facturacion/datos-ana
 import EditarReserva from '@/components/admin/editar-reserva';
 import AccionesGasto from '@/components/admin/acciones-gasto';
 import PreciosForm from '@/components/admin/precios-form';
+import RelampagoForm from '@/components/admin/relampago-form';
+import { CABANAS_OFERTA, ofertasConEstado } from '@/lib/ofertas-datos';
 import ImportarBooking from '@/components/admin/importar-booking';
 import ConvertirUsd from '@/components/admin/convertir-usd';
 import BorrarRecibo from '@/components/admin/borrar-recibo';
@@ -36,7 +38,7 @@ import NombreHuesped from '@/components/admin/nombre-huesped';
 import { dolarDeHoy } from '@/lib/facturacion/dolar-historico';
 import { sinDespegar } from '@/lib/facturacion/eventos';
 import { candidatasUsd, conUsdEstimado } from '@/lib/facturacion/convertir-usd';
-import { convertirUsdAPesos, dolarHistorico, eliminarRecibo, importarCsvBooking, agregarGasto, eliminarGasto, emitirRecibo, guardarPrecios, modificarGasto, marcarPagada, marcarSaldada, modificarReserva, salir, sincronizarAhora } from './acciones';
+import { convertirUsdAPesos, dolarHistorico, eliminarRecibo, importarCsvBooking, agregarGasto, eliminarGasto, eliminarOferta, emitirRecibo, publicarOferta, guardarPrecios, modificarGasto, marcarPagada, marcarSaldada, modificarReserva, salir, sincronizarAhora } from './acciones';
 
 const PESTANAS = [
   ['resumen', 'Resumen'],
@@ -51,6 +53,7 @@ const PESTANAS = [
   ['precios', 'Precios por temporada'],
   ['booking', 'Importar Booking'],
   ['convertir', 'Pasar USD a pesos'],
+  ['relampago', 'Días relámpago'],
 ] as const;
 type Pestana = (typeof PESTANAS)[number][0];
 
@@ -599,6 +602,17 @@ export default async function AdminPage({ searchParams }: { searchParams: Params
           filas={candidatasUsd(reservas, hoy).map((r) => ({ id: r.id!, cabana: NOMBRE_CABANA[r.cabana], huesped: r.huesped, origen: r.origen, checkIn: r.checkIn, checkOut: r.checkOut, noches: r.noches, usd: r.montoUsd! }))}
           convertir={convertirUsdAPesos}
           historico={dolarHistorico}
+        />
+      )}
+
+      {tab === 'relampago' && (
+        <RelampagoForm
+          cabanas={CABANAS_OFERTA}
+          tarifas={tarifas}
+          hoy={hoy}
+          ofertas={await ofertasConEstado(hoy)}
+          guardar={publicarOferta}
+          eliminar={eliminarOferta}
         />
       )}
 

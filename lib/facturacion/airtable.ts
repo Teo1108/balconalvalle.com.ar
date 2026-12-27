@@ -9,6 +9,7 @@ export const TABLAS = {
   recibos: 'tblzSuxVT7StCboOY',
   preReservas: 'tbls2xUYx7bsy0Zth',
   gastos: 'tbl9zAsIjp79QFj7t',
+  ofertas: 'tblWA3QzeICGJ1eEM',
 } as const;
 
 const LOTE = 10; // máximo de registros por escritura que acepta Airtable
@@ -22,19 +23,22 @@ function headers(): HeadersInit {
 type RespuestaAirtable = { records: Array<{ id: string; fields: never }>; offset?: string };
 
 async function pedir(url: string, init?: RequestInit): Promise<RespuestaAirtable> {
-  const res = await fetch(url, { ...init, headers: headers(), cache: 'no-store' });
+  const res = await fetch(url, { ...init, headers: headers(), ...(init?.next ? {} : { cache: 'no-store' as const }) });
   if (!res.ok) throw new Error(`Airtable ${res.status}: ${await res.text()}`);
   return res.json();
 }
 
 const urlTabla = (tabla: string) => `https://api.airtable.com/v0/${BASE_ID}/${tabla}`;
 
-export async function listar<T>(tabla: string): Promise<Array<{ id: string; fields: T }>> {
+/** Siempre lee en vivo, salvo que se pida caché (solo para páginas públicas que se guardan armadas). */
+export type CacheLectura = { revalidate: number; tags: string[] };
+
+export async function listar<T>(tabla: string, cache?: CacheLectura): Promise<Array<{ id: string; fields: T }>> {
   const filas: Array<{ id: string; fields: T }> = [];
   let offset: string | undefined;
   do {
     const url = `${urlTabla(tabla)}?pageSize=100${offset ? `&offset=${encodeURIComponent(offset)}` : ''}`;
-    const json = await pedir(url);
+    const json = await pedir(url, cache && { next: cache });
     filas.push(...json.records);
     offset = json.offset;
   } while (offset);

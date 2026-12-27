@@ -1,5 +1,6 @@
 'use server';
 
+import { revalidateTag } from 'next/cache';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { COOKIE_SESION, sesionValida } from '@/lib/admin-auth';
@@ -14,6 +15,8 @@ import { candidatasUsd, cotizacionValida, pesosDeUsd } from '@/lib/facturacion/c
 import { cotizacionDelDia, indicePorFecha, leerSerieDolarOficial, type CotizacionUsada } from '@/lib/facturacion/dolar-historico';
 import { CATEGORIAS_GASTO, nombreVisible } from '@/lib/facturacion/analisis';
 import { borrarGasto, editarGasto, guardarGasto } from '@/lib/facturacion/datos-analisis';
+import { sePisan, validarOferta, estadoOferta, type DatosOferta } from '@/lib/ofertas';
+import { borrarOferta, CABANAS_OFERTA, ETIQUETA_OFERTAS, guardarOferta, leerOfertas, nochesOcupadas } from '@/lib/ofertas-datos';
 import type { FilaGasto } from '@/lib/facturacion/analisis';
 import type { FilaReserva } from '@/lib/facturacion/sync';
 
@@ -258,7 +261,43 @@ export async function guardarPrecios(form: FormData) {
   const tarifas = tarifasDelFormulario(form);
   if (!tarifas) redirect('/admin?tab=precios&error=precios');
   await guardarTarifas(tarifas);
+  revalidateTag(ETIQUETA_OFERTAS); // el precio tachado sale de Tarifas
   redirect('/admin?tab=precios&ok=1');
+}
+
+// --- Días relámpago ---
+
+export async function publicarOferta(datos: Record<keyof DatosOferta, string>): Promise<{ error: string } | { ok: true }> {
+  await exigirSesion();
+  const hoy = todayAR();
+  const r = validarOferta(datos ?? {}, hoy, CABANAS_OFERTA.map((c) => c.id));
+  if ('error' in r) return r;
+  try {
+    const [existentes, ocupadas] = await Promise.all([leerOfertas(), nochesOcupadas(r.oferta)]);
+    if (existentes.some((o) => sePisan(o, r.oferta))) return { error: 'Ya hay una oferta de esa cabaña que incluye alguna de esas noches.' };
+    const estado = estadoOferta(r.oferta, hoy, ocupadas);
+    if (estado === 'sin-calendario') return { error: 'No pude leer el calendario para ver si esas noches están libres. Probá de nuevo en un rato.' };
+    if (estado === 'ocupada') return { error: 'Alguna de esas noches ya está ocupada en el calendario.' };
+    await guardarOferta(r.oferta);
+  } catch (err) {
+    console.error('[ofertas]', err);
+    return { error: 'No se pudo guardar la oferta. Probá de nuevo.' };
+  }
+  revalidateTag(ETIQUETA_OFERTAS);
+  return { ok: true };
+}
+
+export async function eliminarOferta(id: string): Promise<{ error: string } | { ok: true }> {
+  await exigirSesion();
+  if (typeof id !== 'string' || !ID_AIRTABLE.test(id)) return { error: 'No se pudo borrar la oferta.' };
+  try {
+    await borrarOferta(id);
+  } catch (err) {
+    console.error('[ofertas]', err);
+    return { error: 'No se pudo borrar la oferta. Probá de nuevo.' };
+  }
+  revalidateTag(ETIQUETA_OFERTAS);
+  return { ok: true };
 }
 
 export async function salir() {
