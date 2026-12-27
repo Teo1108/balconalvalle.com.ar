@@ -24,13 +24,32 @@ export async function rateLimit(key: string, windows: Window[], minGapMs = 0): P
   return memoryLimit(key, windows, minGapMs);
 }
 
+// Pone en cero la cuenta de una clave (por ejemplo, tras un ingreso correcto).
+export async function olvidarIntentos(key: string, windows: Window[]): Promise<void> {
+  hits.delete(key);
+  if (!REDIS_URL || !REDIS_TOKEN) return;
+  try {
+    await fetch(REDIS_URL, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${REDIS_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(['DEL', ...windows.map((w) => claveContador(key, w, Date.now()))]),
+      signal: AbortSignal.timeout(1500),
+      cache: 'no-store',
+    });
+  } catch {
+    // Redis caído: la cuenta vence sola
+  }
+}
+
+const claveContador = (key: string, w: Window, now: number) => `rl:${key}:${w.windowMs}:${Math.floor(now / w.windowMs)}`;
+
 // Ventanas fijas: un contador por ventana (INCR + EXPIRE) y una marca con
 // vencimiento corto para la separación mínima entre mensajes. Todo en un solo
 // viaje a Redis.
 async function redisLimit(key: string, windows: Window[], minGapMs: number): Promise<LimitResult> {
   const now = Date.now();
   const cmds: (string | number)[][] = [];
-  const counterKeys = windows.map((w) => `rl:${key}:${w.windowMs}:${Math.floor(now / w.windowMs)}`);
+  const counterKeys = windows.map((w) => claveContador(key, w, now));
   counterKeys.forEach((k, i) => {
     cmds.push(['INCR', k], ['PEXPIRE', k, windows[i].windowMs]);
   });

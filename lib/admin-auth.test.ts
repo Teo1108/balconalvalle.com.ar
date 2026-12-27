@@ -33,6 +33,31 @@ describe('sesión de /admin', () => {
   });
 });
 
+describe('duración y cierre de sesiones', () => {
+  afterEach(() => vi.useRealTimers());
+
+  it('vence a las 12 horas', async () => {
+    vi.useFakeTimers();
+    const token = await crearSesion();
+    vi.advanceTimersByTime(11 * 60 * 60 * 1000);
+    expect(await sesionValida(token)).toBe(true);
+    vi.advanceTimersByTime(60 * 60 * 1000 + 1000);
+    expect(await sesionValida(token)).toBe(false);
+  });
+
+  it('cambiar la clave cierra las sesiones abiertas', async () => {
+    const token = await crearSesion();
+    vi.stubEnv('ADMIN_PASSWORD', 'clave-nueva');
+    expect(await sesionValida(token)).toBe(false);
+  });
+
+  it('sin ADMIN_PASSWORD ninguna sesión es válida', async () => {
+    const token = await crearSesion();
+    vi.stubEnv('ADMIN_PASSWORD', '');
+    expect(await sesionValida(token)).toBe(false);
+  });
+});
+
 describe('contraseña', () => {
   it('acepta la clave correcta', () => {
     expect(claveCorrecta('clave-buena')).toBe(true);
