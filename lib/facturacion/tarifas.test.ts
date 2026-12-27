@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  cabanaDeTexto,
   camposTarifa,
   desglosePrecio,
   noches,
@@ -7,6 +8,7 @@ import {
   precioNoche,
   tarifaDesdeAirtable,
   tarifasDelFormulario,
+  textoEstadia,
   textoTarifas,
   type Tarifa,
 } from './tarifas';
@@ -94,5 +96,46 @@ describe('tarifas', () => {
     expect(
       tarifaDesdeAirtable({ Temporada: 'Alta', Meses: ['Enero', 'Julio'], 'Precio por noche (ARS)': 99900 }),
     ).toEqual({ temporada: 'Alta', meses: [1, 7], precioNoche: 99900 });
+  });
+
+  describe('precio por cabaña', () => {
+    const P = T.map((t) => (t.temporada === 'Alta' ? { ...t, porCabana: { cabana2: 120000 } } : t));
+    const CABS = [{ id: 'cabana1' as const, name: 'Cabaña 1' }, { id: 'cabana2' as const, name: 'Cabaña 2' }];
+
+    it('usa el propio, y el general si la cabaña no tiene', () => {
+      expect(precioNoche('2027-01-10', P, 'cabana2')).toBe(120000);
+      expect(precioNoche('2027-01-10', P, 'cabana3')).toBe(99900);
+      expect(precioNoche('2027-01-10', P)).toBe(99900);
+      expect(precioEstadia('2027-02-28', '2027-03-02', P, 'cabana2').total).toBe(120000 + 79900);
+    });
+
+    it('formulario: vacío usa el general, un valor inválido se rechaza', () => {
+      expect(tarifasDelFormulario(form({ 'precio-Alta-cabana2': '120.000', 'precio-Alta-cabana1': '' }))![0].porCabana).toEqual({ cabana2: 120000 });
+      expect(tarifasDelFormulario(form({ 'precio-Alta-cabana2': '0' }))).toBeNull();
+      expect(tarifasDelFormulario(form({ 'precio-Alta-cabana2': 'abc' }))).toBeNull();
+    });
+
+    it('ida y vuelta con Airtable; al vaciarlo borra la columna', () => {
+      const campos = camposTarifa(P[0]);
+      expect(campos['Precio Cabaña 2 (ARS)']).toBe(120000);
+      expect(campos).not.toHaveProperty('Precio Cabaña 1 (ARS)');
+      expect(tarifaDesdeAirtable(campos)).toEqual(P[0]);
+      expect(camposTarifa(T[0], campos)['Precio Cabaña 2 (ARS)']).toBeNull();
+    });
+
+    it('Ellie recibe el precio de cada cabaña solo si son distintos', () => {
+      expect(textoTarifas(T, CABS)).toBe(textoTarifas(T));
+      expect(textoTarifas(P, CABS)).toContain('Alta Cabaña 1 $99.900, Cabaña 2 $120.000 por noche: enero');
+      expect(textoEstadia('2027-03-01', '2027-03-02', P, CABS)).toBe('1 noches: marzo 1 × $79.900 = $79.900. Total $79.900.');
+      expect(textoEstadia('2027-01-01', '2027-01-02', P, CABS)).toBe(
+        'Cabaña 1: 1 noches: enero 1 × $99.900 = $99.900. Total $99.900. Cabaña 2: 1 noches: enero 1 × $120.000 = $120.000. Total $120.000.',
+      );
+      expect(textoEstadia('2027-01-01', '2027-01-02', P, CABS, 'cabana2')).not.toContain('Cabaña 1');
+    });
+
+    it('reconoce la cabaña escrita de varias formas', () => {
+      for (const t of ['Cabaña 2', 'cabana2', 'cabania2', 'cabania-2', 'cab 2', '2']) expect(cabanaDeTexto(t)).toBe('cabana2');
+      for (const t of ['', undefined, 'Cabaña 9', '12', 'otra']) expect(cabanaDeTexto(t)).toBeUndefined();
+    });
   });
 });

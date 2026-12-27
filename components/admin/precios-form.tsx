@@ -1,3 +1,4 @@
+import { CABINS } from '@/lib/disponibilidad';
 import { TEMPORADAS, type Tarifa } from '@/lib/facturacion/tarifas';
 
 const MESES = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
@@ -20,14 +21,15 @@ export default function PreciosForm({
     <section className="space-y-4">
       <h2 className="text-2xl font-bold">Precios por temporada</h2>
       <p className="text-sm text-valle-dark/70">
-        Cada noche se cobra con el precio de la temporada de su mes. Al guardar, Ellie y las pre-reservas usan estos precios al instante.
+        Cada noche se cobra con el precio de la temporada de su mes. Una cabaña con el casillero vacío usa el precio general. Al guardar, Ellie y las pre-reservas usan estos precios al instante.
       </p>
       {ok && <p className="rounded-lg bg-green-100 px-4 py-2 text-green-800">Precios guardados.</p>}
       <form action={guardar} className="space-y-6 rounded-2xl bg-white p-4 shadow">
         <div className="grid gap-4 sm:grid-cols-3">
           {TEMPORADAS.map((t) => (
-            <label key={t} className={`rounded-xl p-3 text-sm ${COLOR[t]}`}>
-              <span className="font-semibold">{t}</span> · precio por noche
+            <div key={t} className={`rounded-xl p-3 text-sm ${COLOR[t]}`}>
+              <label>
+              <span className="font-semibold">{t}</span> · precio general por noche
               <span className="mt-1 flex items-center gap-1">
                 $
                 <input
@@ -41,7 +43,23 @@ export default function PreciosForm({
                   className="block w-full rounded-lg border px-2 py-1"
                 />
               </span>
-            </label>
+              </label>
+              {CABINS.map((c) => (
+                <label key={c.id} className="mt-2 flex items-center gap-2">
+                  <span className="w-20 shrink-0">{c.name}</span>$
+                  <input
+                    name={`precio-${t}-${c.id}`}
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[1-9][0-9]*"
+                    title="Solo números, sin puntos ni comas. Vacío = precio general"
+                    placeholder="igual al general"
+                    defaultValue={de(t)?.porCabana?.[c.id] ?? ''}
+                    className="block w-full min-w-0 rounded-lg border px-2 py-1"
+                  />
+                </label>
+              ))}
+            </div>
           ))}
         </div>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-6">

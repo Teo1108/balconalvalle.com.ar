@@ -33,7 +33,7 @@ function desdeEvento(e: EventoCabana, tarifas: Tarifa[], hoy: string): FilaReser
   // Un mes sin tarifa no frena la sincronización: la reserva entra con precio 0.
   let total = 0;
   try {
-    total = precioEstadia(e.start, e.end, tarifas).total;
+    total = precioEstadia(e.start, e.end, tarifas, e.cabana).total;
   } catch (err) {
     console.error(`[sync-reservas] sin tarifa para ${e.start}:`, err);
   }
@@ -204,9 +204,12 @@ export async function leerTarifas(cache?: CacheLectura): Promise<Tarifa[]> {
 // crea la que falte.
 export async function guardarTarifas(tarifas: Tarifa[]): Promise<void> {
   const filas = await listar<Record<string, unknown>>(TABLAS.tarifas);
-  const idDe = new Map(filas.map((f) => [String(f.fields.Temporada ?? ''), f.id]));
-  const cambios = tarifas.filter((t) => idDe.has(t.temporada)).map((t) => ({ id: idDe.get(t.temporada)!, fields: camposTarifa(t) }));
-  const nuevas = tarifas.filter((t) => !idDe.has(t.temporada)).map(camposTarifa);
+  const filaDe = new Map(filas.map((f) => [String(f.fields.Temporada ?? ''), f]));
+  const cambios = tarifas.flatMap((t) => {
+    const fila = filaDe.get(t.temporada);
+    return fila ? [{ id: fila.id, fields: camposTarifa(t, fila.fields) }] : [];
+  });
+  const nuevas = tarifas.filter((t) => !filaDe.has(t.temporada)).map((t) => camposTarifa(t));
   if (cambios.length) await actualizar(TABLAS.tarifas, cambios);
   if (nuevas.length) await crear(TABLAS.tarifas, nuevas);
 }

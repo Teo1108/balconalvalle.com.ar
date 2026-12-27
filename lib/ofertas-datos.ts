@@ -83,7 +83,7 @@ async function calcularOfertasPublicas(): Promise<Oferta[]> {
     cabana: NOMBRE_CABANA[o.cabana as CabinId],
     desde: o.desde,
     hasta: o.hasta,
-    precioNormal: precioEstadia(o.desde, o.hasta, tarifas).total,
+    precioNormal: precioEstadia(o.desde, o.hasta, tarifas, o.cabana as CabinId).total,
     descuento: o.descuento,
     codigo: o.codigo,
   }));

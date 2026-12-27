@@ -25,7 +25,7 @@ export function cambioDeFechas(
     precio = Math.round((r.precio / r.noches) * n);
   } else {
     try {
-      precio = precioEstadia(checkIn, checkOut, tarifas).total;
+      precio = precioEstadia(checkIn, checkOut, tarifas, r.cabana).total;
     } catch {
       precio = 0; // mes sin tarifa: igual que en la sincronización
     }

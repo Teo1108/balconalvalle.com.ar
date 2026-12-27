@@ -41,6 +41,8 @@ const fechaAR = (iso: string) => new Date(Date.parse(iso) - 3 * 60 * 60 * 1000).
 const FEEDS_PRERESERVA: Array<[CabinId, string | undefined]> = [
   ['cabana1', process.env.ICAL_PRERESERVA_CABANA1],
   ['cabana2', process.env.ICAL_PRERESERVA_CABANA2],
+  // Sin calendario cargado no se agrega: contaría como calendario caído.
+  ...(process.env.ICAL_PRERESERVA_CABANA3 ? [['cabana3', process.env.ICAL_PRERESERVA_CABANA3] as [CabinId, string]] : []),
 ];
 
 export function preReservasDesdeIcs(ics: string, cabana: CabinId): PreReserva[] {

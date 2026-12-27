@@ -65,9 +65,9 @@ export function claveDe(fecha: string, agrupacion: Agrupacion): string {
 }
 
 // Un mes sin tarifa no rompe el reporte: esas noches valen 0.
-function precioSeguro(checkIn: string, tarifas: Tarifa[]): number {
+function precioSeguro(checkIn: string, tarifas: Tarifa[], cabana: CabinId): number {
   try {
-    return precioNoche(checkIn, tarifas);
+    return precioNoche(checkIn, tarifas, cabana);
   } catch {
     return 0;
   }
@@ -125,7 +125,7 @@ export function armarReporte(p: {
   for (const pre of p.preReservas.filter(deLaCabana)) {
     if (uids.has(pre.eventId) || yaReservada(pre)) continue;
     for (const noche of nochesDe(pre.checkIn, pre.checkOut)) {
-      if (enRango(noche) && noche >= p.hoy) balde(noche).aprox += precioSeguro(noche, p.tarifas);
+      if (enRango(noche) && noche >= p.hoy) balde(noche).aprox += precioSeguro(noche, p.tarifas, pre.cabana);
     }
   }
 

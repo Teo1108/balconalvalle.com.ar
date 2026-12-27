@@ -24,14 +24,14 @@ export default function ConsultaCabana({ cabana, capacidad }: { cabana: string; 
     setPrecio(null);
     if (!desde || !(hasta > desde)) return;
     const pedido = new AbortController();
-    fetch(`/api/precio?desde=${desde}&hasta=${hasta}`, { signal: pedido.signal })
+    fetch(`/api/precio?desde=${desde}&hasta=${hasta}&cabana=${encodeURIComponent(cabana)}`, { signal: pedido.signal })
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d && typeof d.total === 'number' && d.total > 0) setPrecio({ noches: d.noches, total: d.total });
       })
       .catch(() => {});
     return () => pedido.abort();
-  }, [desde, hasta]);
+  }, [desde, hasta, cabana]);
 
   const mensaje = [
     `Hola${nombre ? `, soy ${nombre}` : ''}. Quiero consultar disponibilidad de la ${cabana}`,

@@ -280,7 +280,13 @@ export async function guardarPrecios(form: FormData) {
   await exigirSesion();
   const tarifas = tarifasDelFormulario(form);
   if (!tarifas) redirect('/admin?tab=precios&error=precios');
-  await guardarTarifas(tarifas);
+  try {
+    await guardarTarifas(tarifas);
+  } catch (err) {
+    console.error('[precios]', err);
+    const faltaColumna = err instanceof Error && err.message.includes('UNKNOWN_FIELD_NAME');
+    redirect(`/admin?tab=precios&error=${faltaColumna ? 'precios-columna' : 'precios-guardar'}`);
+  }
   revalidateTag(ETIQUETA_OFERTAS); // el precio tachado sale de Tarifas
   redirect('/admin?tab=precios&ok=1');
 }

@@ -137,7 +137,7 @@ export function planificarPreReservas(
     .map((p) => {
       let precio = 0;
       try {
-        precio = precioEstadia(p.checkIn, p.checkOut, tarifas).total;
+        precio = precioEstadia(p.checkIn, p.checkOut, tarifas, p.cabana).total;
       } catch {
         // mes sin tarifa: queda en 0
       }

@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import OfertaRelampago from '@/components/sections/oferta-relampago';
 import { precioEstadia, type Tarifa } from '@/lib/facturacion/tarifas';
+import type { CabinId } from '@/lib/disponibilidad';
 import { fechaAR } from '@/lib/fecha';
 import { MAX_DESCUENTO, validarOferta, type DatosOferta, type EstadoOferta, type Oferta } from '@/lib/ofertas';
 
@@ -43,7 +44,7 @@ export default function RelampagoForm({
   let previa: Oferta | null = null;
   if ('oferta' in revision) {
     try {
-      const { total } = precioEstadia(datos.desde, datos.hasta, tarifas);
+      const { total } = precioEstadia(datos.desde, datos.hasta, tarifas, datos.cabana as CabinId);
       previa = { ...revision.oferta, cabana: nombreDe(datos.cabana), precioNormal: total };
     } catch {
       previa = null; // algún mes sin tarifa
