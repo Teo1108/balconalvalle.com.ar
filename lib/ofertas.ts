@@ -29,6 +29,13 @@ export const listaNoches = (desde: string, hasta: string): string[] =>
     new Date(Date.parse(desde) + i * DIA_MS).toISOString().slice(0, 10),
   );
 
+/** Precio con descuento de cada noche (promedio, si las noches son de temporadas distintas). */
+export const precioNocheOferta = (o: Oferta) => Math.round(precioOferta(o) / nochesOferta(o));
+
+/** La oferta de esa cabaña que incluye esa noche. */
+export const ofertaDeLaNoche = (ofertas: Oferta[], cabana: string, noche: string) =>
+  ofertas.find((o) => o.cabana === cabana && o.desde <= noche && noche < o.hasta);
+
 const diaYMes = (f: string) =>
   new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${f}T00:00:00Z`));
 

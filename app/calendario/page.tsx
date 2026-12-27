@@ -1,7 +1,10 @@
 import type { Metadata } from 'next';
-import { ChevronLeft, ChevronRight, MessageCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, MessageCircle, Zap } from 'lucide-react';
+import OfertaRelampago from '@/components/sections/oferta-relampago';
 import { getMonthAvailability, monthDays, todayAR, type CabinMonth } from '@/lib/disponibilidad';
 import { whatsappUrl } from '@/lib/config';
+import { fechasOferta, ofertaDeLaNoche, pesos, precioNocheOferta, precioOferta, type Oferta } from '@/lib/ofertas';
+import { ofertasPublicas } from '@/lib/ofertas-datos';
 
 export const metadata: Metadata = {
   title: 'Disponibilidad de las cabañas | Balcón al Valle',
@@ -44,7 +47,34 @@ function resolveMonth(param: string | undefined, current: YearMonth): YearMonth 
   return requested;
 }
 
-function CabinCalendar({ cabin, days, today }: { cabin: CabinMonth; days: string[]; today: string }) {
+// Noche de una oferta: muestra el precio por noche con descuento y, al pasar el mouse,
+// tocarla o llegar con Tab, el mismo recuadro de la portada.
+function OfferNight({ day, oferta, column }: { day: string; oferta: Oferta; column: number }) {
+  const dayNum = Number(day.slice(8));
+  // Contra los bordes el recuadro se alinea con el casillero, para no salirse de la pantalla.
+  const align = column < 2 ? 'left-0' : column > 4 ? 'right-0' : 'left-1/2 -translate-x-1/2';
+  return (
+    <div
+      tabIndex={0}
+      role="group"
+      aria-label={`${dayNum}, libre, día relámpago con ${oferta.descuento}% de descuento: ${pesos(precioOferta(oferta))} del ${fechasOferta(oferta)}`}
+      className="group relative flex aspect-square cursor-pointer flex-col items-center justify-center rounded-lg bg-amber-100 text-sm font-bold text-valle-dark outline-none ring-2 ring-inset ring-amber-400 hover:bg-amber-200 focus:bg-amber-200 focus-visible:ring-valle-brown sm:text-base"
+    >
+      <span className="flex items-center leading-none">
+        <Zap aria-hidden className="h-3 w-3 shrink-0 fill-amber-400 text-amber-600" />
+        {dayNum}
+      </span>
+      <span className="mt-0.5 text-[8px] leading-none tracking-tight text-red-700 sm:text-[10px]">{pesos(precioNocheOferta(oferta))}</span>
+      <div className={`invisible absolute top-full z-20 w-64 pt-1 text-left font-normal opacity-0 transition-opacity group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100 ${align}`}>
+        <div className="rounded-xl shadow-xl [&>a]:mb-0">
+          <OfertaRelampago oferta={oferta} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function CabinCalendar({ cabin, days, today, ofertas }: { cabin: CabinMonth; days: string[]; today: string; ofertas: Oferta[] }) {
   // Lunes = 0 … Domingo = 6
   const firstWeekday = (new Date(`${days[0]}T00:00:00Z`).getUTCDay() + 6) % 7;
   const busy = new Set(cabin.busyNights ?? []);
@@ -76,10 +106,12 @@ function CabinCalendar({ cabin, days, today }: { cabin: CabinMonth; days: string
           {Array.from({ length: firstWeekday }, (_, i) => (
             <div key={`pad-${i}`} />
           ))}
-          {days.map((day) => {
+          {days.map((day, i) => {
             const dayNum = Number(day.slice(8));
             const past = day < today;
             const isBusy = busy.has(day);
+            const oferta = past || isBusy ? undefined : ofertaDeLaNoche(ofertas, cabin.name, day);
+            if (oferta) return <OfferNight key={day} day={day} oferta={oferta} column={(firstWeekday + i) % 7} />;
             const state = past ? 'pasado' : isBusy ? 'ocupado' : 'libre';
             const style = past
               ? 'text-valle-dark/25'
@@ -117,7 +149,10 @@ export default async function CalendarioPage({
   const hasNext = monthIndex(next) <= monthIndex(shiftMonth(current, MONTHS_AHEAD));
 
   const days = monthDays(selected.year, selected.month);
-  const cabins = await getMonthAvailability(selected.year, selected.month);
+  const [cabins, ofertas] = await Promise.all([getMonthAvailability(selected.year, selected.month), ofertasPublicas()]);
+  const hayOfertas = cabins.some(
+    (c) => c.busyNights && days.some((d) => d >= today && !c.busyNights!.includes(d) && ofertaDeLaNoche(ofertas, c.name, d)),
+  );
   const title = `${MONTH_NAMES[selected.month - 1]} ${selected.year}`;
 
   const navBtn =
@@ -166,11 +201,19 @@ export default async function CalendarioPage({
           <span className="flex items-center gap-2">
             <span className="h-4 w-4 rounded bg-valle-brown/85" /> Ocupado
           </span>
+          {hayOfertas && (
+            <span className="flex items-center gap-2">
+              <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded bg-amber-100 ring-1 ring-inset ring-amber-400">
+                <Zap aria-hidden className="h-3 w-3 fill-amber-400 text-amber-600" />
+              </span>
+              Día relámpago: precio por noche con descuento, reservando todas las noches de la oferta. Pasá el mouse o tocalo.
+            </span>
+          )}
         </div>
 
         <div className="grid gap-6 md:grid-cols-2">
           {cabins.map((cabin) => (
-            <CabinCalendar key={cabin.id} cabin={cabin} days={days} today={today} />
+            <CabinCalendar key={cabin.id} cabin={cabin} days={days} today={today} ofertas={ofertas} />
           ))}
         </div>
 

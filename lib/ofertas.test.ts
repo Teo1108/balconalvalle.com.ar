@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { estadoOferta, fechasOferta, mensajeOferta, nochesOferta, precioOferta, sePisan, validarOferta, type Oferta } from './ofertas';
+import { estadoOferta, fechasOferta, mensajeOferta, nochesOferta, ofertaDeLaNoche, precioNocheOferta, precioOferta, sePisan, validarOferta, type Oferta } from './ofertas';
 
 const oferta: Oferta = {
   cabana: 'Cabaña 1',
@@ -66,5 +66,17 @@ describe('carga desde el admin', () => {
     expect(estadoOferta(oferta, '2027-01-13', [])).toBe('pasada');
     expect(estadoOferta(oferta, '2027-01-01', ['2027-01-13'])).toBe('ocupada');
     expect(estadoOferta(oferta, '2027-01-01', null)).toBe('sin-calendario');
+  });
+});
+
+describe('ofertas en el calendario público', () => {
+  const o = { cabana: 'Cabaña 1', desde: '2027-01-12', hasta: '2027-01-14', precioNormal: 200000, descuento: 20, codigo: 'RAYO' };
+  it('marca cada noche de la oferta, no el día de salida ni otra cabaña', () => {
+    const en = (cabana: string, noche: string) => ofertaDeLaNoche([o], cabana, noche) === o;
+    expect(['2027-01-11', '2027-01-12', '2027-01-13', '2027-01-14'].map((n) => en('Cabaña 1', n))).toEqual([false, true, true, false]);
+    expect(en('Cabaña 2', '2027-01-12')).toBe(false);
+  });
+  it('muestra el precio por noche con descuento', () => {
+    expect(precioNocheOferta(o)).toBe(80000);
   });
 });
